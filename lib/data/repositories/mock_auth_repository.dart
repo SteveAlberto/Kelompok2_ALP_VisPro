@@ -4,7 +4,6 @@ import 'package:c_metric/data/services/storage_service.dart';
 import 'package:c_metric/domain/models/auth_session.dart';
 import 'package:c_metric/domain/models/company_profile.dart';
 import 'package:c_metric/domain/results/action_result.dart';
-import 'package:c_metric/domain/rules/messages.dart';
 
 class MockAuthRepository implements AuthRepository {
   final MockDataStore store;
@@ -19,6 +18,9 @@ class MockAuthRepository implements AuthRepository {
   Future<ActionResult<String>> register({
     required String companyName,
     required String industrySector,
+    required String nib,
+    required String companyAddress,
+    required String postalCode,
     required String email,
     required String password,
     required String passwordConfirm,
@@ -26,13 +28,33 @@ class MockAuthRepository implements AuthRepository {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final cleanEmail = email.trim().toLowerCase();
     final cleanCompany = companyName.trim();
+    final cleanSector = industrySector.trim();
+    final cleanNib = nib.trim();
+    final cleanAddress = companyAddress.trim();
+    final cleanPostalCode = postalCode.trim();
 
     if (cleanCompany.isEmpty ||
-        industrySector.trim().isEmpty ||
+        cleanSector.isEmpty ||
+        cleanNib.isEmpty ||
+        cleanAddress.isEmpty ||
+        cleanPostalCode.isEmpty ||
         cleanEmail.isEmpty ||
         password.isEmpty ||
         passwordConfirm.isEmpty) {
       return ActionResult.failure('Lengkapi semua kolom wajib dulu ya.');
+    }
+
+    if (cleanNib.length != 13 || !RegExp(r'^\d{13}$').hasMatch(cleanNib)) {
+      return ActionResult.failure(
+        'Nomor NIB harus terdiri dari tepat 13 angka.',
+      );
+    }
+
+    if (cleanPostalCode.length != 5 ||
+        !RegExp(r'^\d{5}$').hasMatch(cleanPostalCode)) {
+      return ActionResult.failure(
+        'Kode pos harus terdiri dari tepat 5 angka.',
+      );
     }
 
     final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
@@ -58,8 +80,10 @@ class MockAuthRepository implements AuthRepository {
       changeVsPreviousYearPercent: null,
       profile: CompanyProfile(
         companyName: cleanCompany,
-        industrySector: industrySector.trim(),
-        picName: cleanEmail.split('@').first,
+        industrySector: cleanSector,
+        nib: cleanNib,
+        companyAddress: cleanAddress,
+        postalCode: cleanPostalCode,
         email: cleanEmail,
       ),
       items: [],
@@ -76,7 +100,6 @@ class MockAuthRepository implements AuthRepository {
   Future<ActionResult<AuthSession>> login({
     required String email,
     required String password,
-    bool rememberMe = false,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     final cleanEmail = email.trim().toLowerCase();
@@ -98,9 +121,6 @@ class MockAuthRepository implements AuthRepository {
       authKey: token,
       companyName: account.profile.companyName,
       profileCompleted: account.profileCompleted,
-      rememberMe: rememberMe,
-      expiresAt:
-          rememberMe ? DateTime.now().add(const Duration(days: 7)) : null,
     );
 
     await storageService.saveSession(session);
@@ -145,6 +165,4 @@ class MockAuthRepository implements AuthRepository {
       companyName: companyName,
     );
   }
-
-  String fallbackError() => AppMessages.genericError;
 }

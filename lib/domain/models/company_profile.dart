@@ -1,9 +1,10 @@
 class CompanyProfile {
   final String companyName;
   final String industrySector;
-  final String picName;
+  final String nib;
+  final String companyAddress;
+  final String postalCode;
   final String email;
-  final String? nib;
   final String? environmentalDoc;
   final String? province;
   final String? industrialArea;
@@ -14,9 +15,10 @@ class CompanyProfile {
   const CompanyProfile({
     required this.companyName,
     required this.industrySector,
-    required this.picName,
+    required this.nib,
+    required this.companyAddress,
+    required this.postalCode,
     required this.email,
-    this.nib,
     this.environmentalDoc,
     this.province,
     this.industrialArea,
@@ -29,9 +31,10 @@ class CompanyProfile {
     return CompanyProfile(
       companyName: (json['company_name'] as String?) ?? '',
       industrySector: (json['industry_sector'] as String?) ?? '',
-      picName: (json['pic_name'] as String?) ?? '',
+      nib: (json['nib'] as String?) ?? '',
+      companyAddress: (json['company_address'] as String?) ?? '',
+      postalCode: (json['postal_code'] as String?) ?? '',
       email: (json['email'] as String?) ?? '',
-      nib: json['nib'] as String?,
       environmentalDoc: json['environmental_doc'] as String?,
       province: json['province'] as String?,
       industrialArea: json['industrial_area'] as String?,
@@ -45,9 +48,10 @@ class CompanyProfile {
     return {
       'company_name': companyName,
       'industry_sector': industrySector,
-      'pic_name': picName,
-      'email': email,
       'nib': nib,
+      'company_address': companyAddress,
+      'postal_code': postalCode,
+      'email': email,
       'environmental_doc': environmentalDoc,
       'province': province,
       'industrial_area': industrialArea,
@@ -62,21 +66,21 @@ class CompanyProfile {
       'company_name': companyName,
       'industry_sector': industrySector,
       'nib': nib,
+      'company_address': companyAddress,
+      'postal_code': postalCode,
       'environmental_doc': environmentalDoc,
       'province': province,
       'industrial_area': industrialArea,
-      'active_facilities': activeFacilities,
-      'annual_capacity_ton': annualCapacityTon,
-      'employee_count': employeeCount,
     };
   }
 
   CompanyProfile copyWith({
     String? companyName,
     String? industrySector,
-    String? picName,
-    String? email,
     String? nib,
+    String? companyAddress,
+    String? postalCode,
+    String? email,
     String? environmentalDoc,
     String? province,
     String? industrialArea,
@@ -87,9 +91,10 @@ class CompanyProfile {
     return CompanyProfile(
       companyName: companyName ?? this.companyName,
       industrySector: industrySector ?? this.industrySector,
-      picName: picName ?? this.picName,
-      email: email ?? this.email,
       nib: nib ?? this.nib,
+      companyAddress: companyAddress ?? this.companyAddress,
+      postalCode: postalCode ?? this.postalCode,
+      email: email ?? this.email,
       environmentalDoc: environmentalDoc ?? this.environmentalDoc,
       province: province ?? this.province,
       industrialArea: industrialArea ?? this.industrialArea,

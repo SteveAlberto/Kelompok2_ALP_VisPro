@@ -218,6 +218,8 @@ class AppMessages {
         return connectionConfigError;
       case 'NIB must be 13 digits.':
         return 'Nomor NIB harus terdiri dari tepat 13 angka.';
+      case 'Postal code must be 5 digits.':
+        return 'Kode pos harus terdiri dari tepat 5 angka.';
       case 'Invalid environmental_doc.':
         return 'Pilih dokumen lingkungan AMDAL atau UKL-UPL.';
       case 'Category has no items to record.':

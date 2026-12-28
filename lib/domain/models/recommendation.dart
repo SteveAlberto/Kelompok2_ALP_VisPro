@@ -5,7 +5,7 @@ class RecommendationItem {
   final String status;
   final String title;
   final String description;
-  final double potentialReductionTon;
+  final double? potentialReductionTon;
 
   const RecommendationItem({
     required this.recommendationId,
@@ -14,7 +14,7 @@ class RecommendationItem {
     required this.status,
     required this.title,
     required this.description,
-    required this.potentialReductionTon,
+    this.potentialReductionTon,
   });
 
   factory RecommendationItem.fromJson(Map<String, dynamic> json) {
@@ -26,7 +26,7 @@ class RecommendationItem {
       title: (json['title'] as String?) ?? '',
       description: (json['description'] as String?) ?? '',
       potentialReductionTon:
-          (json['potential_reduction_ton'] as num?)?.toDouble() ?? 0,
+          (json['potential_reduction_ton'] as num?)?.toDouble(),
     );
   }
 

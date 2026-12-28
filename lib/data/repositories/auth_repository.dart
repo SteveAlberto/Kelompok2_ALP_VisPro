@@ -5,6 +5,9 @@ abstract class AuthRepository {
   Future<ActionResult<String>> register({
     required String companyName,
     required String industrySector,
+    required String nib,
+    required String companyAddress,
+    required String postalCode,
     required String email,
     required String password,
     required String passwordConfirm,
@@ -13,7 +16,6 @@ abstract class AuthRepository {
   Future<ActionResult<AuthSession>> login({
     required String email,
     required String password,
-    bool rememberMe = false,
   });
 
   Future<ActionResult<void>> logout();

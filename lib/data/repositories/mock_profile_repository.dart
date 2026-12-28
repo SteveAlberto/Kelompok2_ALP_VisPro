@@ -33,14 +33,27 @@ class MockProfileRepository implements ProfileRepository {
       );
     }
 
-    if (profile.companyName.trim().isEmpty) {
+    final cleanCompany = profile.companyName.trim();
+    if (cleanCompany.isEmpty) {
       return ActionResult.failure('Masukkan nama perusahaan dulu ya.');
     }
 
-    final nib = (profile.nib ?? '').trim();
+    final nib = profile.nib.trim();
     if (nib.length != 13 || !RegExp(r'^\d{13}$').hasMatch(nib)) {
       return ActionResult.failure(
         'Nomor NIB harus terdiri dari tepat 13 angka.',
+      );
+    }
+
+    final address = profile.companyAddress.trim();
+    if (address.isEmpty) {
+      return ActionResult.failure('Lengkapi semua kolom wajib dulu ya.');
+    }
+
+    final postalCode = profile.postalCode.trim();
+    if (postalCode.length != 5 || !RegExp(r'^\d{5}$').hasMatch(postalCode)) {
+      return ActionResult.failure(
+        'Kode pos harus terdiri dari tepat 5 angka.',
       );
     }
 
@@ -51,13 +64,15 @@ class MockProfileRepository implements ProfileRepository {
       );
     }
 
-    account.profile = profile.copyWith(
-      companyName: profile.companyName.trim(),
+    account.profile = account.profile.copyWith(
+      companyName: cleanCompany,
       industrySector: profile.industrySector.trim(),
-      picName: account.profile.picName,
-      email: account.profile.email,
       nib: nib,
+      companyAddress: address,
+      postalCode: postalCode,
       environmentalDoc: doc,
+      province: profile.province?.trim(),
+      industrialArea: profile.industrialArea?.trim(),
     );
     account.profileCompleted = true;
 

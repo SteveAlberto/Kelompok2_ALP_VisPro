@@ -7,8 +7,6 @@ class StorageService {
   static const String _keyAuthKey = 'cmetric_auth_key';
   static const String _keyCompanyName = 'cmetric_company_name';
   static const String _keyProfileCompleted = 'cmetric_profile_completed';
-  static const String _keyRememberMe = 'cmetric_remember_me';
-  static const String _keyExpiresAt = 'cmetric_expires_at';
   static const String _keyCategoriesCache = 'cmetric_categories_cache';
 
   SharedPreferences? _prefs;
@@ -23,12 +21,6 @@ class StorageService {
     await prefs.setString(_keyAuthKey, session.authKey);
     await prefs.setString(_keyCompanyName, session.companyName);
     await prefs.setBool(_keyProfileCompleted, session.profileCompleted);
-    await prefs.setBool(_keyRememberMe, session.rememberMe);
-    if (session.expiresAt != null) {
-      await prefs.setString(_keyExpiresAt, session.expiresAt!.toIso8601String());
-    } else {
-      await prefs.remove(_keyExpiresAt);
-    }
   }
 
   Future<AuthSession?> loadSession() async {
@@ -38,21 +30,11 @@ class StorageService {
       return null;
     }
 
-    final rawExpiry = prefs.getString(_keyExpiresAt);
-    final expiresAt = rawExpiry != null ? DateTime.tryParse(rawExpiry) : null;
-    final session = AuthSession(
+    return AuthSession(
       authKey: authKey,
       companyName: prefs.getString(_keyCompanyName) ?? '',
       profileCompleted: prefs.getBool(_keyProfileCompleted) ?? false,
-      rememberMe: prefs.getBool(_keyRememberMe) ?? false,
-      expiresAt: expiresAt,
     );
-
-    if (session.isExpired) {
-      await clearSession();
-      return null;
-    }
-    return session;
   }
 
   Future<String?> loadAuthKey() async {
@@ -80,8 +62,6 @@ class StorageService {
     await prefs.remove(_keyAuthKey);
     await prefs.remove(_keyCompanyName);
     await prefs.remove(_keyProfileCompleted);
-    await prefs.remove(_keyRememberMe);
-    await prefs.remove(_keyExpiresAt);
   }
 
   Future<void> saveCategoriesCache(String jsonString) async {

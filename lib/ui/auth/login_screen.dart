@@ -22,7 +22,6 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _rememberMe = true;
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -41,7 +40,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final result = await widget.dependencies.authRepository.login(
       email: targetEmail,
       password: targetPassword,
-      rememberMe: _rememberMe,
     );
 
     if (!mounted) {
@@ -85,17 +83,20 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primarySoft,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.eco_rounded,
-                      color: AppTheme.primary,
-                      size: 32,
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primarySoft,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(
+                        Icons.eco_rounded,
+                        color: AppTheme.primary,
+                        size: 32,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -151,20 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          CheckboxListTile(
-                            value: _rememberMe,
-                            contentPadding: EdgeInsets.zero,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            title: const Text(
-                              'Ingat Saya selama 7 hari',
-                              style: TextStyle(fontSize: 14),
-                            ),
-                            onChanged: (value) {
-                              setState(() => _rememberMe = value ?? false);
-                            },
-                          ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 16),
                           PrimaryButton(
                             label: 'Masuk',
                             isLoading: _isLoading,

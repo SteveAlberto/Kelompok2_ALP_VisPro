@@ -147,9 +147,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const SizedBox(height: 12),
                             const Divider(),
-                            _infoRow('Nama PIC', _profile!.picName),
                             _infoRow('Email', _profile!.email),
-                            _infoRow('NIB', _profile!.nib ?? 'Belum diisi'),
+                            _infoRow('NIB', _profile!.nib),
+                            _infoRow('Alamat', _profile!.companyAddress),
+                            _infoRow('Kode Pos', _profile!.postalCode),
                             _infoRow(
                               'Dokumen Lingkungan',
                               _profile!.environmentalDoc ?? 'Belum diisi',

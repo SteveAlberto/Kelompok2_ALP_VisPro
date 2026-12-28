@@ -108,17 +108,19 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                                     color: AppTheme.textPrimary,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  NumberFormatter.reductionTons(
-                                    item.potentialReductionTon,
+                                if (item.potentialReductionTon != null) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    NumberFormatter.reductionTons(
+                                      item.potentialReductionTon!,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primary,
+                                    ),
                                   ),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.primary,
-                                  ),
-                                ),
+                                ],
                               ],
                             ),
                           ),

@@ -167,9 +167,11 @@ class MockDataStore {
       profile: const CompanyProfile(
         companyName: 'PT Nusantara Kimia Industri',
         industrySector: 'Industri Kimia',
-        picName: 'Budi Santoso',
-        email: demoCompleteEmail,
         nib: '1234567890123',
+        companyAddress:
+            'Jl. Industri Raya No. 12, Cikarang Selatan, Kabupaten Bekasi',
+        postalCode: '17530',
+        email: demoCompleteEmail,
         environmentalDoc: 'AMDAL',
         province: 'Jawa Barat',
         industrialArea: 'Kawasan Industri Cikarang',
@@ -268,7 +270,9 @@ class MockDataStore {
       profile: const CompanyProfile(
         companyName: 'PT Sinar Baja Mandiri',
         industrySector: 'Industri Baja & Logam',
-        picName: 'Andi Wijaya',
+        nib: '9876543210123',
+        companyAddress: 'Jl. Raya Industri No. 88, Gresik, Jawa Timur',
+        postalCode: '61121',
         email: demoNewEmail,
       ),
       items: [],

@@ -41,15 +41,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final updated = CompanyProfile(
       companyName: current.companyName,
       industrySector: current.industrySector,
-      picName: current.picName,
+      nib: current.nib,
+      companyAddress: current.companyAddress,
+      postalCode: current.postalCode,
       email: current.email,
-      nib: '9876543210123',
       environmentalDoc: 'UKL-UPL',
       province: 'Jawa Timur',
       industrialArea: 'Kawasan Industri Gresik',
-      activeFacilities: 1,
-      annualCapacityTon: 4500,
-      employeeCount: 120,
     );
 
     final saveResult =
