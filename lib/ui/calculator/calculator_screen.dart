@@ -1,9 +1,12 @@
-import 'package:c_metric/app/app_config.dart';
 import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/dependencies.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
-import 'package:c_metric/domain/rules/messages.dart';
+import 'package:c_metric/ui/calculator/calculator_view_model.dart';
+import 'package:c_metric/ui/calculator/widgets/category_card.dart';
+import 'package:c_metric/ui/calculator/widgets/progress_card.dart';
+import 'package:c_metric/ui/calculator/widgets/scope_tabs.dart';
 import 'package:c_metric/ui/shared/app_snack_bar.dart';
+import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
 import 'package:flutter/material.dart';
 
@@ -24,14 +27,18 @@ class CalculatorScreen extends StatefulWidget {
 }
 
 class _CalculatorScreenState extends State<CalculatorScreen> {
-  CategorySummaryResponse? _summary;
-  bool _isLoading = true;
-  int? _highlightedCategoryId;
+  late final CalculatorViewModel _viewModel;
+  int? _pendingCategoryId;
 
   @override
   void initState() {
     super.initState();
-    _loadSummary();
+    _pendingCategoryId = widget.initialCategoryId;
+    _viewModel = CalculatorViewModel(
+      emissionRepository: widget.dependencies.emissionRepository,
+    );
+    _viewModel.addListener(_onViewModelChanged);
+    _viewModel.loadSummary();
   }
 
   @override
@@ -39,102 +46,195 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialCategoryId != null &&
         widget.initialCategoryId != oldWidget.initialCategoryId) {
-      setState(() => _highlightedCategoryId = widget.initialCategoryId);
-      widget.onInitialCategoryHandled();
+      _pendingCategoryId = widget.initialCategoryId;
+      _tryOpenPendingCategory();
     }
   }
 
-  Future<void> _loadSummary() async {
-    setState(() => _isLoading = true);
-    final result = await widget.dependencies.emissionRepository
-        .getCategorySummary(year: AppConfig.defaultYear);
+  @override
+  void dispose() {
+    _viewModel.removeListener(_onViewModelChanged);
+    _viewModel.dispose();
+    super.dispose();
+  }
+
+  void _onViewModelChanged() {
     if (!mounted) {
       return;
     }
-    if (result.isUnauthorized) {
-      await widget.dependencies.sessionController.handleUnauthorized();
+    if (_viewModel.isUnauthorized) {
+      widget.dependencies.sessionController.handleUnauthorized();
       return;
     }
-    if (result.isFailure) {
-      AppSnackBar.showError(context, result.message);
+    final error = _viewModel.errorMessage;
+    if (error != null && error.isNotEmpty) {
+      _viewModel.clearError();
+      AppSnackBar.showError(context, error);
     }
-    setState(() {
-      _summary = result.data;
-      _isLoading = false;
+    _tryOpenPendingCategory();
+  }
+
+  void _tryOpenPendingCategory() {
+    final targetId = _pendingCategoryId;
+    if (targetId == null || _viewModel.isLoading || _viewModel.summary == null) {
+      return;
+    }
+    final targetItem = _viewModel.findSummaryItem(targetId);
+    _pendingCategoryId = null;
+    widget.onInitialCategoryHandled();
+
+    if (targetItem == null) {
+      return;
+    }
+    _viewModel.setScope(targetItem.scope);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _openCategoryDetail(targetItem);
+      }
     });
+  }
+
+  void _openCategoryDetail(CategorySummaryItem item) {
+    AppSnackBar.showInfo(
+      context,
+      'Kategori ${item.name} dipilih.',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Kalkulator Emisi')),
-      body: _isLoading
-          ? const LoadingView(message: 'Memuat kategori emisi...')
-          : RefreshIndicator(
-              onRefresh: _loadSummary,
-              child: ListView(
-                padding: const EdgeInsets.all(AppTheme.pagePadding),
-                children: [
-                  if (_highlightedCategoryId != null) ...[
-                    Card(
-                      color: AppTheme.primarySoft,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Text(
-                          'Membuka kategori pilihan #$_highlightedCategoryId dari Dasbor.',
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        final categories = _viewModel.currentScopeCategories;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Kalkulator Emisi'),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: PopupMenuButton<int>(
+                  initialValue: _viewModel.selectedYear,
+                  onSelected: _viewModel.setYear,
+                  itemBuilder: (context) => _viewModel.availableYears
+                      .map(
+                        (year) => PopupMenuItem<int>(
+                          value: year,
+                          child: Row(
+                            children: [
+                              Expanded(child: Text('Tahun $year')),
+                              if (year == _viewModel.selectedYear)
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: AppTheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.calendar_today_outlined,
+                          size: 15,
+                          color: AppTheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${_viewModel.selectedYear}',
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.primary,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  const Text(
-                    'Kerangka tab Kalkulator siap dilengkapi pada branch FE 2.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppTheme.textSecondary,
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  if (_summary != null)
-                    ...[1, 2, 3].map((scope) {
-                      final progress = _summary!.progressForScope(scope);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          child: ListTile(
-                            title: Text(
-                              AppMessages.scopeLabel(scope),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          body: _viewModel.isLoading
+              ? const LoadingView(message: 'Memuat kategori emisi...')
+              : RefreshIndicator(
+                  onRefresh: () => _viewModel.loadSummary(showLoading: false),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(AppTheme.pagePadding),
+                    children: [
+                      if (_viewModel.summary == null)
+                        EmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Data Kalkulator Belum Termuat',
+                          message:
+                              'Periksa koneksi internet lalu coba muat ulang untuk menampilkan 15 kategori emisi.',
+                          actionLabel: 'Muat Ulang',
+                          onAction: () => _viewModel.loadSummary(),
+                        )
+                      else ...[
+                        ScopeTabs(
+                          selectedScope: _viewModel.selectedScope,
+                          progressForScope: _viewModel.progressForScope,
+                          onScopeSelected: _viewModel.setScope,
+                        ),
+                        const SizedBox(height: 12),
+                        ProgressCard(
+                          scope: _viewModel.selectedScope,
+                          year: _viewModel.selectedYear,
+                          progress: _viewModel.currentScopeProgress,
+                          scopeTotalCo2e: _viewModel.currentScopeTotalCo2e,
+                          yearTotalCo2e: _viewModel.yearTotalCo2e,
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Daftar Kategori Emisi',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ...categories.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: CategoryCard(
+                              category: item,
+                              supportsEstimate:
+                                  _viewModel.supportsEstimateFor(
+                                item.categoryId,
                               ),
-                            ),
-                            subtitle: Text(
-                              AppMessages.scopeSubtitle(scope),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            trailing: Text(
-                              '${progress.done}/${progress.total}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.primary,
-                              ),
+                              onTap: () => _openCategoryDetail(item),
                             ),
                           ),
                         ),
-                      );
-                    }),
-                ],
-              ),
-            ),
+                      ],
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 }
