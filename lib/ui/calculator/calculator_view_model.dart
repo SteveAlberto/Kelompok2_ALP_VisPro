@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:c_metric/app/app_config.dart';
 import 'package:c_metric/data/repositories/emission_repository.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
 import 'package:c_metric/domain/models/emission_category.dart';
 import 'package:c_metric/domain/models/emission_factor.dart';
 import 'package:c_metric/domain/models/emission_item.dart';
+import 'package:c_metric/domain/models/estimate_result.dart';
 import 'package:c_metric/domain/results/action_result.dart';
 import 'package:flutter/foundation.dart';
 
@@ -62,6 +65,14 @@ class CalculatorViewModel extends ChangeNotifier {
   double get yearTotalCo2e {
     final all = _summary?.categories ?? const <CategorySummaryItem>[];
     return all.fold<double>(0, (sum, item) => sum + item.co2eTon);
+  }
+
+  int get totalDoneCategories {
+    final s = _summary;
+    if (s == null) {
+      return 0;
+    }
+    return s.scope1.done + s.scope2.done + s.scope3.done;
   }
 
   ScopeProgress progressForScope(int scope) {
@@ -406,6 +417,262 @@ class CategoryDetailViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+}
+
+class ItemFormViewModel extends ChangeNotifier {
+  final EmissionRepository emissionRepository;
+  final int categoryId;
+  final bool supportsEstimate;
+
+  List<EmissionFactor> _factors = const [];
+  bool _isLoadingFactors = true;
+  bool _isEstimating = false;
+  bool _isSubmitting = false;
+  EstimateResult? _estimateResult;
+  String? _estimateHint;
+  String? _estimateError;
+  String? _factorsError;
+  Timer? _debounceTimer;
+  int _estimateSeq = 0;
+  bool _isDisposed = false;
+
+  ItemFormViewModel({
+    required this.emissionRepository,
+    required this.categoryId,
+    required this.supportsEstimate,
+    List<EmissionFactor> initialFactors = const [],
+  }) : _factors = initialFactors,
+       _isLoadingFactors = initialFactors.isEmpty;
+
+  List<EmissionFactor> get factors => _factors;
+  bool get isLoadingFactors => _isLoadingFactors;
+  bool get isEstimating => _isEstimating;
+  bool get isSubmitting => _isSubmitting;
+  EstimateResult? get estimateResult => _estimateResult;
+  String? get estimateHint => _estimateHint;
+  String? get estimateError => _estimateError;
+  String? get factorsError => _factorsError;
+
+  EmissionFactor? findFactor(int? factorId) {
+    if (factorId == null) {
+      return null;
+    }
+    for (final factor in _factors) {
+      if (factor.factorId == factorId) {
+        return factor;
+      }
+    }
+    return null;
+  }
+
+  Future<void> loadFactors() async {
+    if (_factors.isNotEmpty) {
+      _isLoadingFactors = false;
+      _safeNotify();
+      return;
+    }
+
+    _isLoadingFactors = true;
+    _factorsError = null;
+    _safeNotify();
+
+    final result = await emissionRepository.getFactors(categoryId: categoryId);
+    if (_isDisposed) {
+      return;
+    }
+
+    _isLoadingFactors = false;
+    if (result.isSuccess && result.data != null) {
+      _factors = result.data!;
+    } else {
+      _factorsError = result.message;
+    }
+    _safeNotify();
+  }
+
+  void scheduleEstimate({
+    required String calculationMethod,
+    required int? factorId,
+    required double? quantity,
+    required Map<String, dynamic> details,
+    bool immediate = false,
+  }) {
+    _debounceTimer?.cancel();
+    _estimateSeq += 1;
+    final requestSeq = _estimateSeq;
+
+    if (factorId == null) {
+      _isEstimating = false;
+      _estimateResult = null;
+      _estimateError = null;
+      _estimateHint = 'Pilih sumber emisi terlebih dulu untuk menghitung.';
+      _safeNotify();
+      return;
+    }
+
+    if (calculationMethod == 'actual') {
+      if (quantity == null || quantity <= 0) {
+        _isEstimating = false;
+        _estimateResult = null;
+        _estimateError = null;
+        _estimateHint =
+            'Masukkan jumlah aktivitas untuk melihat perkiraan emisi.';
+        _safeNotify();
+        return;
+      }
+    } else {
+      final ready = _isEstimateDetailsReady(details);
+      if (!ready) {
+        _isEstimating = false;
+        _estimateResult = null;
+        _estimateError = null;
+        _estimateHint =
+            'Lengkapi rincian perkiraan untuk menghitung emisi otomatis.';
+        _safeNotify();
+        return;
+      }
+    }
+
+    _isEstimating = true;
+    _estimateError = null;
+    _estimateHint = null;
+    _safeNotify();
+
+    if (immediate) {
+      _runEstimate(
+        requestSeq: requestSeq,
+        calculationMethod: calculationMethod,
+        factorId: factorId,
+        quantity: quantity ?? 0,
+        details: Map<String, dynamic>.from(details),
+      );
+      return;
+    }
+
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+      _runEstimate(
+        requestSeq: requestSeq,
+        calculationMethod: calculationMethod,
+        factorId: factorId,
+        quantity: quantity ?? 0,
+        details: Map<String, dynamic>.from(details),
+      );
+    });
+  }
+
+  Future<void> _runEstimate({
+    required int requestSeq,
+    required String calculationMethod,
+    required int factorId,
+    required double quantity,
+    required Map<String, dynamic> details,
+  }) async {
+    final result = await emissionRepository.estimateItem(
+      categoryId: categoryId,
+      calculationMethod: calculationMethod,
+      factorId: factorId,
+      quantity: quantity,
+      details: details,
+    );
+
+    if (_isDisposed || requestSeq != _estimateSeq) {
+      return;
+    }
+
+    _isEstimating = false;
+    if (result.isSuccess && result.data != null) {
+      _estimateResult = result.data;
+      _estimateError = null;
+      _estimateHint = null;
+    } else {
+      _estimateResult = null;
+      _estimateError = result.message;
+    }
+    _safeNotify();
+  }
+
+  bool _isEstimateDetailsReady(Map<String, dynamic> details) {
+    if (categoryId == 1) {
+      final distance = (details['distance_km'] as num?)?.toDouble();
+      return distance != null && distance > 0;
+    }
+    if (categoryId == 11) {
+      final spend = (details['spend_idr'] as num?)?.toDouble();
+      return spend != null && spend > 0;
+    }
+    if (categoryId == 12) {
+      final loadTon = (details['load_ton'] as num?)?.toDouble();
+      final distance = (details['distance_km'] as num?)?.toDouble();
+      return loadTon != null &&
+          loadTon > 0 &&
+          distance != null &&
+          distance > 0;
+    }
+    return false;
+  }
+
+  Future<ActionResult<ItemMutationResult>> submit({
+    int? existingItemId,
+    required String name,
+    required String calculationMethod,
+    required int factorId,
+    required double quantity,
+    required String periodStart,
+    required String periodEnd,
+    String? dataSource,
+    required Map<String, dynamic> details,
+  }) async {
+    _isSubmitting = true;
+    _safeNotify();
+
+    final ActionResult<ItemMutationResult> result;
+    if (existingItemId == null) {
+      result = await emissionRepository.createItem(
+        categoryId: categoryId,
+        name: name,
+        calculationMethod: calculationMethod,
+        factorId: factorId,
+        quantity: quantity,
+        periodStart: periodStart,
+        periodEnd: periodEnd,
+        dataSource: dataSource,
+        details: details,
+      );
+    } else {
+      result = await emissionRepository.updateItem(
+        itemId: existingItemId,
+        name: name,
+        calculationMethod: calculationMethod,
+        factorId: factorId,
+        quantity: quantity,
+        periodStart: periodStart,
+        periodEnd: periodEnd,
+        dataSource: dataSource,
+        details: details,
+      );
+    }
+
+    if (_isDisposed) {
+      return result;
+    }
+
+    _isSubmitting = false;
+    _safeNotify();
+    return result;
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
     _isDisposed = true;
     super.dispose();
   }

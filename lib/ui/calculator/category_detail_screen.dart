@@ -3,6 +3,7 @@ import 'package:c_metric/dependencies.dart';
 import 'package:c_metric/domain/models/emission_item.dart';
 import 'package:c_metric/domain/rules/messages.dart';
 import 'package:c_metric/ui/calculator/calculator_view_model.dart';
+import 'package:c_metric/ui/calculator/item_form_sheet.dart';
 import 'package:c_metric/ui/calculator/widgets/item_card.dart';
 import 'package:c_metric/ui/shared/app_snack_bar.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
@@ -80,12 +81,26 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     }
   }
 
-  void _openForm({EmissionItem? existingItem}) {
-    AppSnackBar.showInfo(
+  Future<void> _openForm({EmissionItem? existingItem}) async {
+    final result = await ItemFormSheet.show(
+      context,
+      dependencies: widget.dependencies,
+      categoryId: widget.categoryId,
+      categoryName: widget.categoryName,
+      year: widget.year,
+      supportsEstimate: widget.supportsEstimate,
+      initialFactors: _viewModel.factors,
+      existingItem: existingItem,
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    _viewModel.applyMutation(result, isEdit: existingItem != null);
+    AppSnackBar.showSuccess(
       context,
       existingItem != null
-          ? 'Form ubah data "${existingItem.name}" akan dilengkapi di tahap berikutnya.'
-          : 'Form tambah data baru akan dilengkapi di tahap berikutnya.',
+          ? 'Perubahan data berhasil disimpan.'
+          : 'Data emisi berhasil ditambahkan.',
     );
   }
 
