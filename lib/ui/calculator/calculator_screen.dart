@@ -2,6 +2,7 @@ import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/dependencies.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
 import 'package:c_metric/ui/calculator/calculator_view_model.dart';
+import 'package:c_metric/ui/calculator/category_detail_screen.dart';
 import 'package:c_metric/ui/calculator/widgets/category_card.dart';
 import 'package:c_metric/ui/calculator/widgets/progress_card.dart';
 import 'package:c_metric/ui/calculator/widgets/scope_tabs.dart';
@@ -94,11 +95,27 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     });
   }
 
-  void _openCategoryDetail(CategorySummaryItem item) {
-    AppSnackBar.showInfo(
-      context,
-      'Kategori ${item.name} dipilih.',
+  Future<void> _openCategoryDetail(CategorySummaryItem item) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CategoryDetailScreen(
+          dependencies: widget.dependencies,
+          categoryId: item.categoryId,
+          scope: item.scope,
+          categoryName: item.name,
+          year: _viewModel.selectedYear,
+          supportsEstimate: _viewModel.supportsEstimateFor(item.categoryId),
+          initialStatus: item.status,
+          initialCo2eTon: item.co2eTon,
+        ),
+      ),
     );
+    if (!mounted) {
+      return;
+    }
+    if (changed == true) {
+      await _viewModel.loadSummary(showLoading: false);
+    }
   }
 
   @override
