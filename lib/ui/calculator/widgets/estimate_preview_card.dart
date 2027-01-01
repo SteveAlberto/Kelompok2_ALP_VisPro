@@ -1,9 +1,10 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/domain/models/estimate_result.dart';
+import 'package:c_metric/ui/calculator/widgets/calculator_style.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
 import 'package:flutter/material.dart';
 
 class EstimatePreviewCard extends StatelessWidget {
+  final String categoryName;
   final bool isEstimating;
   final EstimateResult? result;
   final String? hint;
@@ -11,6 +12,7 @@ class EstimatePreviewCard extends StatelessWidget {
 
   const EstimatePreviewCard({
     super.key,
+    required this.categoryName,
     required this.isEstimating,
     required this.result,
     this.hint,
@@ -25,22 +27,19 @@ class EstimatePreviewCard extends StatelessWidget {
     final Color bgColor;
     final Color borderColor;
     if (hasError) {
-      bgColor = AppTheme.warningSoft;
-      borderColor = AppTheme.warning;
-    } else if (hasResult) {
-      bgColor = AppTheme.primarySoft;
-      borderColor = AppTheme.primary;
+      bgColor = CalculatorPalette.warningBg;
+      borderColor = CalculatorPalette.warningText.withValues(alpha: 0.35);
     } else {
-      bgColor = AppTheme.background;
-      borderColor = AppTheme.border;
+      bgColor = CalculatorPalette.softBlue;
+      borderColor = CalculatorPalette.border;
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: borderColor),
       ),
       child: isEstimating
@@ -51,7 +50,9 @@ class EstimatePreviewCard extends StatelessWidget {
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      CalculatorPalette.brandBlue,
+                    ),
                   ),
                 ),
                 SizedBox(width: 10),
@@ -61,7 +62,7 @@ class EstimatePreviewCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.textSecondary,
+                      color: CalculatorPalette.textSecondary,
                     ),
                   ),
                 ),
@@ -74,7 +75,7 @@ class EstimatePreviewCard extends StatelessWidget {
                     const Icon(
                       Icons.info_outline_rounded,
                       size: 18,
-                      color: AppTheme.warning,
+                      color: CalculatorPalette.warningText,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -82,7 +83,7 @@ class EstimatePreviewCard extends StatelessWidget {
                         error!,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: AppTheme.textPrimary,
+                          color: CalculatorPalette.warningText,
                           height: 1.35,
                         ),
                       ),
@@ -94,23 +95,27 @@ class EstimatePreviewCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.eco_rounded,
-                              size: 18,
-                              color: AppTheme.primary,
-                            ),
-                            const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'Perkiraan Emisi: ${NumberFormatter.tonsCo2e(result!.co2eTon)}',
+                                'Perkiraan Emisi $categoryName',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppTheme.primary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: CalculatorPalette.textSecondary,
                                 ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              NumberFormatter.tonsCo2e(result!.co2eTon),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: CalculatorPalette.textPrimary,
                               ),
                             ),
                           ],
@@ -120,30 +125,32 @@ class EstimatePreviewCard extends StatelessWidget {
                           'Aktivitas: ${NumberFormatter.quantity(result!.quantity, result!.unit)} · Faktor: ${NumberFormatter.factor(result!.factor, result!.unit)}',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppTheme.textSecondary,
+                            color: CalculatorPalette.textSecondary,
                             height: 1.35,
                           ),
                         ),
                       ],
                     )
                   : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.calculate_outlined,
-                          size: 18,
-                          color: AppTheme.textSecondary,
-                        ),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             hint ??
                                 'Isi jumlah atau rincian perkiraan untuk melihat hasil emisi otomatis.',
                             style: const TextStyle(
                               fontSize: 13,
-                              color: AppTheme.textSecondary,
+                              color: CalculatorPalette.textSecondary,
                               height: 1.35,
                             ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          '0,00 ton CO₂e',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: CalculatorPalette.textSecondary,
                           ),
                         ),
                       ],

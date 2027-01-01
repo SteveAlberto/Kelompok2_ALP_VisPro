@@ -1,5 +1,5 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/domain/rules/messages.dart';
+import 'package:c_metric/ui/calculator/widgets/calculator_style.dart';
 import 'package:flutter/material.dart';
 
 class CategoryDetailsFields extends StatelessWidget {
@@ -66,6 +66,36 @@ class CategoryDetailsFields extends StatelessWidget {
     return const SizedBox.shrink();
   }
 
+  InputDecoration _fieldDecoration({
+    required String hint,
+    String? prefixText,
+    String? suffixText,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      prefixText: prefixText,
+      suffixText: suffixText,
+      filled: true,
+      fillColor: CalculatorPalette.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: CalculatorPalette.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: CalculatorPalette.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: CalculatorPalette.brandBlue,
+          width: 1.5,
+        ),
+      ),
+    );
+  }
+
   Widget _buildVehicleFields() {
     final vehicleItems = List<String>.from(AppMessages.vehicleTypes);
     if (!vehicleItems.contains(vehicleType) && vehicleType.isNotEmpty) {
@@ -80,10 +110,9 @@ class CategoryDetailsFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel(title: 'Rincian Kendaraan Operasional'),
-        const SizedBox(height: 10),
-        _LabeledDropdown<String>(
-          label: 'Jenis Kendaraan',
+        const _FieldLabel('Jenis kendaraan'),
+        const SizedBox(height: 6),
+        _FigmaDropdown<String>(
           value: vehicleType,
           items: vehicleItems
               .map(
@@ -108,50 +137,61 @@ class CategoryDetailsFields extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TextFormField(
-                controller: unitCountController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Jumlah Unit',
-                  hintText: 'Contoh: 12',
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('Jumlah unit'),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: unitCountController,
+                    keyboardType: TextInputType.number,
+                    decoration: _fieldDecoration(hint: 'Contoh: 2'),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _LabeledDropdown<String>(
-                label: 'Kepemilikan',
-                value: ownership,
-                items: ownershipEntries.entries
-                    .map(
-                      (entry) => DropdownMenuItem<String>(
-                        value: entry.key,
-                        child: Text(
-                          entry.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    onOwnershipChanged(value);
-                  }
-                },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _FieldLabel('Kepemilikan'),
+                  const SizedBox(height: 6),
+                  _FigmaDropdown<String>(
+                    value: ownership,
+                    items: ownershipEntries.entries
+                        .map(
+                          (entry) => DropdownMenuItem<String>(
+                            value: entry.key,
+                            child: Text(
+                              entry.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        onOwnershipChanged(value);
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           ],
         ),
         if (isEstimate) ...[
           const SizedBox(height: 12),
+          const _FieldLabel('Jarak tempuh total *'),
+          const SizedBox(height: 6),
           TextFormField(
             controller: distanceKmController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => onEstimateInputChanged(),
-            decoration: const InputDecoration(
-              labelText: 'Jarak Tempuh Total (km) *',
-              hintText: 'Contoh: 25000',
+            decoration: _fieldDecoration(
+              hint: 'Contoh: 25000',
               suffixText: 'km',
             ),
           ),
@@ -164,32 +204,29 @@ class CategoryDetailsFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel(title: 'Rincian Barang & Jasa'),
-        const SizedBox(height: 10),
+        const _FieldLabel('Kelompok barang / jasa'),
+        const SizedBox(height: 6),
         TextFormField(
           controller: itemGroupController,
-          decoration: const InputDecoration(
-            labelText: 'Kelompok Barang / Jasa',
-            hintText: 'Contoh: Bahan baku, kemasan',
-          ),
+          decoration: _fieldDecoration(hint: 'Contoh: Bahan baku, kemasan'),
         ),
         const SizedBox(height: 12),
+        const _FieldLabel('Nama pemasok (opsional)'),
+        const SizedBox(height: 6),
         TextFormField(
           controller: supplierNameController,
-          decoration: const InputDecoration(
-            labelText: 'Nama Pemasok (Opsional)',
-            hintText: 'Contoh: PT Sumber Material',
-          ),
+          decoration: _fieldDecoration(hint: 'Contoh: PT Sumber Material'),
         ),
         if (isEstimate) ...[
           const SizedBox(height: 12),
+          const _FieldLabel('Nilai pembelian *'),
+          const SizedBox(height: 6),
           TextFormField(
             controller: spendIdrController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => onEstimateInputChanged(),
-            decoration: const InputDecoration(
-              labelText: 'Nilai Pembelian (Rp) *',
-              hintText: 'Contoh: 500000000',
+            decoration: _fieldDecoration(
+              hint: 'Contoh: 500000000',
               prefixText: 'Rp ',
             ),
           ),
@@ -207,10 +244,9 @@ class CategoryDetailsFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel(title: 'Rincian Transportasi & Distribusi'),
-        const SizedBox(height: 10),
-        _LabeledDropdown<String>(
-          label: 'Moda Transportasi',
+        const _FieldLabel('Moda transportasi'),
+        const SizedBox(height: 6),
+        _FigmaDropdown<String>(
           value: transportMode,
           items: modeEntries.entries
               .map(
@@ -235,30 +271,42 @@ class CategoryDetailsFields extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: TextFormField(
-                controller: loadTonController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => onEstimateInputChanged(),
-                decoration: InputDecoration(
-                  labelText: isEstimate ? 'Berat Muatan *' : 'Berat Muatan',
-                  hintText: 'Contoh: 500',
-                  suffixText: 'ton',
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _FieldLabel(isEstimate ? 'Berat muatan *' : 'Berat muatan'),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: loadTonController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => onEstimateInputChanged(),
+                    decoration: _fieldDecoration(
+                      hint: 'Contoh: 500',
+                      suffixText: 'ton',
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: TextFormField(
-                controller: distanceKmController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) => onEstimateInputChanged(),
-                decoration: InputDecoration(
-                  labelText: isEstimate ? 'Jarak Tempuh *' : 'Jarak Tempuh',
-                  hintText: 'Contoh: 3000',
-                  suffixText: 'km',
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _FieldLabel(isEstimate ? 'Jarak tempuh *' : 'Jarak tempuh'),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: distanceKmController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => onEstimateInputChanged(),
+                    decoration: _fieldDecoration(
+                      hint: 'Contoh: 3000',
+                      suffixText: 'km',
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -269,7 +317,7 @@ class CategoryDetailsFields extends StatelessWidget {
             'Aktivitas dihitung otomatis dari berat muatan × jarak tempuh (ton-km).',
             style: TextStyle(
               fontSize: 12,
-              color: AppTheme.textSecondary,
+              color: CalculatorPalette.textSecondary,
             ),
           ),
         ],
@@ -287,32 +335,30 @@ class CategoryDetailsFields extends StatelessWidget {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  final String title;
+class _FieldLabel extends StatelessWidget {
+  final String text;
 
-  const _SectionLabel({required this.title});
+  const _FieldLabel(this.text);
 
   @override
   Widget build(BuildContext context) {
     return Text(
-      title,
+      text,
       style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppTheme.textPrimary,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: CalculatorPalette.textPrimary,
       ),
     );
   }
 }
 
-class _LabeledDropdown<T> extends StatelessWidget {
-  final String label;
+class _FigmaDropdown<T> extends StatelessWidget {
   final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?> onChanged;
 
-  const _LabeledDropdown({
-    required this.label,
+  const _FigmaDropdown({
     required this.value,
     required this.items,
     required this.onChanged,
@@ -322,10 +368,16 @@ class _LabeledDropdown<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return InputDecorator(
       decoration: InputDecoration(
-        labelText: label,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 4,
+        filled: true,
+        fillColor: CalculatorPalette.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: CalculatorPalette.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: CalculatorPalette.border),
         ),
       ),
       child: DropdownButtonHideUnderline(

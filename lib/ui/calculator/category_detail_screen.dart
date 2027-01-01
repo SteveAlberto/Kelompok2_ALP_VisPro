@@ -4,13 +4,13 @@ import 'package:c_metric/domain/models/emission_item.dart';
 import 'package:c_metric/domain/rules/messages.dart';
 import 'package:c_metric/ui/calculator/calculator_view_model.dart';
 import 'package:c_metric/ui/calculator/item_form_sheet.dart';
+import 'package:c_metric/ui/calculator/widgets/calculator_style.dart';
 import 'package:c_metric/ui/calculator/widgets/item_card.dart';
 import 'package:c_metric/ui/shared/app_snack_bar.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
 import 'package:c_metric/ui/shared/primary_button.dart';
-import 'package:c_metric/ui/shared/status_badge.dart';
 import 'package:flutter/material.dart';
 
 class CategoryDetailScreen extends StatefulWidget {
@@ -86,6 +86,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       context,
       dependencies: widget.dependencies,
       categoryId: widget.categoryId,
+      scope: widget.scope,
       categoryName: widget.categoryName,
       year: widget.year,
       supportsEstimate: widget.supportsEstimate,
@@ -119,7 +120,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            style: TextButton.styleFrom(foregroundColor: CalculatorPalette.danger),
             child: const Text('Hapus'),
           ),
         ],
@@ -186,8 +187,41 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     Navigator.of(context).pop(true);
   }
 
+  Widget _buildStatusPill(String status) {
+    final Color bg;
+    final Color fg;
+    switch (status) {
+      case 'recorded':
+        bg = CalculatorPalette.successBg;
+        fg = CalculatorPalette.successText;
+      case 'draft':
+        bg = CalculatorPalette.warningBg;
+        fg = CalculatorPalette.warningText;
+      default:
+        bg = CalculatorPalette.chipBlue;
+        fg = CalculatorPalette.textSecondary;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        AppMessages.categoryStatusLabel(status),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final step = CategoryIconMedallion.stepInScope(widget.categoryId);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -199,19 +233,35 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
         listenable: _viewModel,
         builder: (context, _) {
           return Scaffold(
+            backgroundColor: CalculatorPalette.pageBg,
             appBar: AppBar(
+              backgroundColor: CalculatorPalette.surface,
+              foregroundColor: CalculatorPalette.textPrimary,
+              surfaceTintColor: Colors.transparent,
+              shape: const Border(
+                bottom: BorderSide(color: CalculatorPalette.border),
+              ),
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Detail Kategori'),
                   Text(
-                    '${AppMessages.scopeLabel(widget.scope)} · ${widget.year}',
+                    widget.categoryName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: CalculatorPalette.tealHeading,
+                    ),
+                  ),
+                  Text(
+                    'Scope ${widget.scope} · ${AppMessages.scopeLabel(widget.scope)} · ${widget.year}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.textSecondary,
+                      color: CalculatorPalette.textSecondary,
                     ),
                   ),
                 ],
@@ -220,47 +270,108 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
             body: _viewModel.isLoading
                 ? const LoadingView(message: 'Memuat data kategori...')
                 : RefreshIndicator(
+                    color: CalculatorPalette.brandBlue,
                     onRefresh: () => _viewModel.loadDetail(showLoading: false),
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(AppTheme.pagePadding),
                       children: [
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.categoryName,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.textPrimary,
-                                    height: 1.25,
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: CalculatorPalette.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: CalculatorPalette.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  CategoryIconMedallion(
+                                    categoryId: widget.categoryId,
+                                    size: 50,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          widget.categoryName,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                            color: CalculatorPalette.textPrimary,
+                                            height: 1.25,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: [
+                                            _buildStatusPill(_viewModel.status),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 4,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    CalculatorPalette.softBlue,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color:
+                                                      CalculatorPalette.border,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'Langkah $step / 5',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: CalculatorPalette
+                                                      .textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                CategoryIconMedallion.descriptionForCategory(
+                                  widget.categoryId,
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: CalculatorPalette.textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: CalculatorPalette.softBlue,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: CalculatorPalette.border,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    StatusBadge.categoryStatus(
-                                      _viewModel.status,
-                                    ),
-                                    if (widget.supportsEstimate)
-                                      const StatusBadge(
-                                        label: 'Mendukung Perkiraan Otomatis',
-                                        textColor: AppTheme.textSecondary,
-                                        backgroundColor: AppTheme.neutralSoft,
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                const Divider(),
-                                const SizedBox(height: 12),
-                                Row(
+                                child: Row(
                                   children: [
                                     Expanded(
                                       child: Column(
@@ -271,18 +382,19 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                             'Total Emisi Kategori',
                                             style: TextStyle(
                                               fontSize: 12,
-                                              color: AppTheme.textSecondary,
+                                              color: CalculatorPalette
+                                                  .textSecondary,
                                             ),
                                           ),
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 2),
                                           Text(
                                             NumberFormatter.tonsCo2e(
                                               _viewModel.totalCo2eTon,
                                             ),
                                             style: const TextStyle(
-                                              fontSize: 20,
+                                              fontSize: 19,
                                               fontWeight: FontWeight.w800,
-                                              color: AppTheme.primary,
+                                              color: CalculatorPalette.ecoGreen,
                                             ),
                                           ),
                                         ],
@@ -290,38 +402,44 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                     ),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
+                                        horizontal: 10,
+                                        vertical: 6,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: AppTheme.background,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border:
-                                            Border.all(color: AppTheme.border),
+                                        color: CalculatorPalette.surface,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: CalculatorPalette.border,
+                                        ),
                                       ),
                                       child: Text(
                                         '${_viewModel.items.length} data',
                                         style: const TextStyle(
-                                          fontSize: 13,
+                                          fontSize: 12.5,
                                           fontWeight: FontWeight.w700,
-                                          color: AppTheme.textPrimary,
+                                          color: CalculatorPalette.textPrimary,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Card(
+                        Container(
+                          decoration: BoxDecoration(
+                            color: CalculatorPalette.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: CalculatorPalette.border),
+                          ),
                           child: CheckboxListTile(
                             value: _viewModel.isNotRelevant,
                             onChanged: _viewModel.isSavingStatus
                                 ? null
                                 : _handleNotRelevantToggle,
-                            activeColor: AppTheme.primary,
+                            activeColor: CalculatorPalette.brandBlue,
                             controlAffinity: ListTileControlAffinity.leading,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -332,14 +450,14 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: AppTheme.textPrimary,
+                                color: CalculatorPalette.textPrimary,
                               ),
                             ),
                             subtitle: Text(
                               'Aktifkan jika tidak ada aktivitas ini di tahun ${widget.year}.',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.textSecondary,
+                                color: CalculatorPalette.textSecondary,
                               ),
                             ),
                           ),
@@ -349,26 +467,36 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Daftar Data (${_viewModel.items.length})',
-                                maxLines: 1,
+                                'Daftar ${widget.categoryName} Tercatat',
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 16,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppTheme.textPrimary,
+                                  color: CalculatorPalette.tealHeading,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            OutlinedButton.icon(
+                            ElevatedButton.icon(
                               onPressed: () => _openForm(),
                               icon: const Icon(Icons.add_rounded, size: 18),
                               label: const Text('Tambah Data'),
-                              style: OutlinedButton.styleFrom(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: CalculatorPalette.brandBlue,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
                                 minimumSize: const Size(0, 40),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -382,7 +510,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                 : Icons.post_add_rounded,
                             title: _viewModel.isNotRelevant
                                 ? 'Kategori Ditandai Tidak Dipakai'
-                                : 'Belum Ada Data Emisi',
+                                : 'Belum Ada Data Tercatat',
                             message: _viewModel.isNotRelevant
                                 ? 'Kategori ini sudah dihitung selesai sebagai tidak dipakai. Jika nanti ada aktivitas, tambahkan data baru di sini.'
                                 : 'Tambahkan minimal 1 data aktivitas perusahaan untuk mulai menghitung emisi pada kategori ini.',
@@ -395,8 +523,11 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               padding: const EdgeInsets.all(12),
                               margin: const EdgeInsets.only(bottom: 10),
                               decoration: BoxDecoration(
-                                color: AppTheme.primarySoft,
-                                borderRadius: BorderRadius.circular(12),
+                                color: CalculatorPalette.softBlue,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: CalculatorPalette.border,
+                                ),
                               ),
                               child: const Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,7 +535,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                   Icon(
                                     Icons.check_circle_outline_rounded,
                                     size: 18,
-                                    color: AppTheme.primary,
+                                    color: CalculatorPalette.ecoGreen,
                                   ),
                                   SizedBox(width: 8),
                                   Expanded(
@@ -412,7 +543,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                       'Kategori ini sudah tercatat selesai. Menambah atau mengubah data akan mengubah statusnya kembali ke Masih Draf.',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppTheme.textPrimary,
+                                        color: CalculatorPalette.textSecondary,
                                         height: 1.35,
                                       ),
                                     ),
@@ -442,8 +573,10 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 decoration: const BoxDecoration(
-                  color: AppTheme.surface,
-                  border: Border(top: BorderSide(color: AppTheme.border)),
+                  color: CalculatorPalette.surface,
+                  border: Border(
+                    top: BorderSide(color: CalculatorPalette.border),
+                  ),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -457,12 +590,13 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppTheme.textSecondary,
+                            color: CalculatorPalette.textSecondary,
                           ),
                         ),
                       ),
                     PrimaryButton(
                       label: 'Simpan & Selesai',
+                      color: CalculatorPalette.brandBlue,
                       icon: Icons.check_rounded,
                       isLoading: _viewModel.isSavingStatus,
                       onPressed:

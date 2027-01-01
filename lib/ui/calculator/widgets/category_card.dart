@@ -1,114 +1,163 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
+import 'package:c_metric/domain/rules/messages.dart';
+import 'package:c_metric/ui/calculator/widgets/calculator_style.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
-import 'package:c_metric/ui/shared/status_badge.dart';
 import 'package:flutter/material.dart';
 
 class CategoryCard extends StatelessWidget {
   final CategorySummaryItem category;
   final bool supportsEstimate;
+  final bool isHighlighted;
   final VoidCallback onTap;
 
   const CategoryCard({
     super.key,
     required this.category,
     required this.supportsEstimate,
+    this.isHighlighted = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final itemCountLabel = category.itemsCount > 0
-        ? '${category.itemsCount} data tercatat'
-        : 'Belum ada data';
+    final hasData = category.itemsCount > 0;
+    final isRecorded = category.status == 'recorded';
+    final isDraft = category.status == 'draft';
+    final isNotRelevant = category.status == 'not_relevant';
 
-    return Card(
+    final Color bgColor;
+    final Color borderColor;
+    final double borderWidth;
+    if (isHighlighted) {
+      bgColor = CalculatorPalette.activeCardBg;
+      borderColor = CalculatorPalette.brandBlue;
+      borderWidth = 1.8;
+    } else {
+      bgColor = CalculatorPalette.surface;
+      borderColor = CalculatorPalette.border;
+      borderWidth = 1;
+    }
+
+    final Color statusBg;
+    final Color statusText;
+    if (isRecorded) {
+      statusBg = CalculatorPalette.successBg;
+      statusText = CalculatorPalette.successText;
+    } else if (isDraft) {
+      statusBg = CalculatorPalette.warningBg;
+      statusText = CalculatorPalette.warningText;
+    } else if (isNotRelevant) {
+      statusBg = CalculatorPalette.chipBlue;
+      statusText = CalculatorPalette.textSecondary;
+    } else {
+      statusBg = CalculatorPalette.softBlue;
+      statusText = CalculatorPalette.textSecondary;
+    }
+
+    final summaryLine = hasData
+        ? '${category.itemsCount} data · ${NumberFormatter.decimal(category.co2eTon)} ton CO₂e'
+        : isNotRelevant
+            ? '0 data · 0,00 ton CO₂e'
+            : 'Belum ada data';
+
+    return Material(
+      color: bgColor,
+      borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 176),
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor, width: borderWidth),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      category.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        StatusBadge.categoryStatus(category.status),
-                        if (supportsEstimate)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.background,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: AppTheme.border),
-                            ),
-                            child: const Text(
-                              'Bisa perkiraan',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            itemCountLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          NumberFormatter.tonsCo2e(category.co2eTon),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: category.co2eTon > 0
-                                ? AppTheme.primary
-                                : AppTheme.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+              Text(
+                category.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isHighlighted
+                      ? CalculatorPalette.textDeepBlue
+                      : CalculatorPalette.textPrimary,
+                  height: 1.25,
                 ),
               ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppTheme.textSecondary,
+              const SizedBox(height: 10),
+              CategoryIconMedallion(
+                categoryId: category.categoryId,
+                size: 56,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                summaryLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: hasData ? FontWeight.w700 : FontWeight.w500,
+                  color: isHighlighted
+                      ? CalculatorPalette.textDeepBlue
+                      : hasData
+                          ? CalculatorPalette.ecoGreen
+                          : CalculatorPalette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusBg,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      AppMessages.categoryStatusLabel(category.status),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: statusText,
+                      ),
+                    ),
+                  ),
+                  if (supportsEstimate)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: CalculatorPalette.chipBlue,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'Perkiraan',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: CalculatorPalette.brandBlue,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),

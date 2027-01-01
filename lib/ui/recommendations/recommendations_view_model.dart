@@ -13,6 +13,7 @@ class RecommendationsViewModel extends ChangeNotifier {
 
   int _selectedYear;
   String _selectedScope = 'all';
+  List<RecommendationItem> _allItems = const [];
   List<RecommendationItem> _items = const [];
   Map<int, String> _localStatuses = {};
   bool _isLoading = true;
@@ -28,6 +29,7 @@ class RecommendationsViewModel extends ChangeNotifier {
   int get selectedYear => _selectedYear;
   String get selectedScope => _selectedScope;
   List<RecommendationItem> get items => _items;
+  int get totalAllCount => _allItems.length;
   bool get isLoading => _isLoading;
   bool get isUnauthorized => _isUnauthorized;
   String? get errorMessage => _errorMessage;
@@ -49,8 +51,8 @@ class RecommendationsViewModel extends ChangeNotifier {
   bool get hasAnyPotentialReduction =>
       _items.any((item) => item.potentialReductionTon != null);
 
-  int get activePlanCount {
-    return _items
+  int get savedPlanCount {
+    return _allItems
         .where(
           (item) =>
               item.status == 'evaluating' || item.status == 'in_progress',
@@ -75,6 +77,11 @@ class RecommendationsViewModel extends ChangeNotifier {
       return;
     }
     _selectedScope = scope;
+    if (scope == 'saved') {
+      _applyVisibleFilter();
+      _safeNotify();
+      return;
+    }
     await loadRecommendations(showLoading: true);
   }
 
@@ -91,29 +98,69 @@ class RecommendationsViewModel extends ChangeNotifier {
       return;
     }
 
-    final result = await dashboardRepository.getRecommendations(
+    final apiScope =
+        _selectedScope == 'saved' ? 'all' : _selectedScope;
+
+    final allResult = await dashboardRepository.getRecommendations(
       year: _selectedYear,
-      scope: _selectedScope,
+      scope: 'all',
+    );
+    if (_isDisposed) {
+      return;
+    }
+
+    if (allResult.isUnauthorized) {
+      _isLoading = false;
+      _isUnauthorized = true;
+      _safeNotify();
+      return;
+    }
+
+    if (allResult.isSuccess && allResult.data != null) {
+      _allItems = _mapAndSort(allResult.data!.recommendations);
+    }
+
+    if (apiScope == 'all') {
+      _isLoading = false;
+      if (allResult.isFailure || allResult.data == null) {
+        _errorMessage = allResult.message;
+        _allItems = const [];
+        _items = const [];
+      } else {
+        _applyVisibleFilter();
+      }
+      _safeNotify();
+      return;
+    }
+
+    final scopedResult = await dashboardRepository.getRecommendations(
+      year: _selectedYear,
+      scope: apiScope,
     );
     if (_isDisposed) {
       return;
     }
 
     _isLoading = false;
-    if (result.isUnauthorized) {
+    if (scopedResult.isUnauthorized) {
       _isUnauthorized = true;
       _safeNotify();
       return;
     }
 
-    if (result.isFailure || result.data == null) {
-      _errorMessage = result.message;
+    if (scopedResult.isFailure || scopedResult.data == null) {
+      _errorMessage = scopedResult.message;
       _items = const [];
       _safeNotify();
       return;
     }
 
-    final mapped = result.data!.recommendations.map((item) {
+    _items = _mapAndSort(scopedResult.data!.recommendations);
+    _safeNotify();
+  }
+
+  List<RecommendationItem> _mapAndSort(List<RecommendationItem> source) {
+    final mapped = source.map((item) {
       final normalizedStatus = _normalizeStatus(item.status);
       final localStatus = _localStatuses[item.recommendationId];
       return item.copyWith(status: localStatus ?? normalizedStatus);
@@ -122,9 +169,25 @@ class RecommendationsViewModel extends ChangeNotifier {
     mapped.sort(
       (a, b) => _priorityRank(a.priority).compareTo(_priorityRank(b.priority)),
     );
+    return mapped;
+  }
 
-    _items = mapped;
-    _safeNotify();
+  void _applyVisibleFilter() {
+    if (_selectedScope == 'saved') {
+      _items = _allItems
+          .where(
+            (item) =>
+                item.status == 'in_progress' || item.status == 'evaluating',
+          )
+          .toList();
+      return;
+    }
+    if (_selectedScope == 'all') {
+      _items = List<RecommendationItem>.from(_allItems);
+      return;
+    }
+    final parsedScope = int.tryParse(_selectedScope);
+    _items = _allItems.where((item) => item.scope == parsedScope).toList();
   }
 
   Future<void> updateLocalStatus(
@@ -133,6 +196,13 @@ class RecommendationsViewModel extends ChangeNotifier {
   ) async {
     final normalized = _normalizeStatus(newStatus);
     _localStatuses[recommendationId] = normalized;
+    _allItems = _allItems
+        .map(
+          (item) => item.recommendationId == recommendationId
+              ? item.copyWith(status: normalized)
+              : item,
+        )
+        .toList();
     _items = _items
         .map(
           (item) => item.recommendationId == recommendationId
@@ -140,6 +210,9 @@ class RecommendationsViewModel extends ChangeNotifier {
               : item,
         )
         .toList();
+    if (_selectedScope == 'saved') {
+      _applyVisibleFilter();
+    }
     _safeNotify();
     await _saveLocalStatuses(_selectedYear);
   }
