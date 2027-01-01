@@ -18,16 +18,34 @@ class RecommendationItem {
   });
 
   factory RecommendationItem.fromJson(Map<String, dynamic> json) {
+    final rawStatus = (json['status'] as String?)?.trim();
+    final status =
+        rawStatus == null || rawStatus.isEmpty ? 'recommended' : rawStatus;
+    final rawPriority = (json['priority'] as String?)?.trim();
+    final priority =
+        rawPriority == null || rawPriority.isEmpty ? 'medium' : rawPriority;
+
     return RecommendationItem(
       recommendationId: (json['recommendation_id'] as num?)?.toInt() ?? 0,
       scope: (json['scope'] as num?)?.toInt() ?? 1,
-      priority: (json['priority'] as String?) ?? 'medium',
-      status: (json['status'] as String?) ?? 'recommended',
-      title: (json['title'] as String?) ?? '',
-      description: (json['description'] as String?) ?? '',
-      potentialReductionTon:
-          (json['potential_reduction_ton'] as num?)?.toDouble(),
+      priority: priority,
+      status: status,
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      potentialReductionTon: _parseNullableDouble(
+        json['potential_reduction_ton'],
+      ),
     );
+  }
+
+  static double? _parseNullableDouble(dynamic value) {
+    if (value is num) {
+      return value.toDouble();
+    }
+    if (value is String) {
+      return double.tryParse(value.trim());
+    }
+    return null;
   }
 
   RecommendationItem copyWith({

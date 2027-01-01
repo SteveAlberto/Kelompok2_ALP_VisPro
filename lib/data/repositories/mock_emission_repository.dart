@@ -18,8 +18,18 @@ class MockEmissionRepository implements EmissionRepository {
     String scope = 'all',
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 120));
+    final account = await store.resolveActiveAccount();
+    if (account == null) {
+      return ActionResult.failure(
+        AppMessages.sessionExpired,
+        isUnauthorized: true,
+      );
+    }
+
     if (scope == 'all') {
-      return ActionResult.success(List<EmissionCategory>.from(store.categories));
+      return ActionResult.success(
+        List<EmissionCategory>.from(store.categories),
+      );
     }
     final parsedScope = int.tryParse(scope);
     if (parsedScope == null || parsedScope < 1 || parsedScope > 3) {
@@ -35,6 +45,14 @@ class MockEmissionRepository implements EmissionRepository {
     int? categoryId,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 120));
+    final account = await store.resolveActiveAccount();
+    if (account == null) {
+      return ActionResult.failure(
+        AppMessages.sessionExpired,
+        isUnauthorized: true,
+      );
+    }
+
     if (categoryId == null) {
       return ActionResult.success(List<EmissionFactor>.from(store.factors));
     }
@@ -57,6 +75,9 @@ class MockEmissionRepository implements EmissionRepository {
         AppMessages.sessionExpired,
         isUnauthorized: true,
       );
+    }
+    if (!_isValidYear(year)) {
+      return ActionResult.failure('Tahun laporan yang dipilih tidak valid.');
     }
 
     final summaries = <CategorySummaryItem>[];
@@ -115,6 +136,9 @@ class MockEmissionRepository implements EmissionRepository {
         isUnauthorized: true,
       );
     }
+    if (!_isValidYear(year)) {
+      return ActionResult.failure('Tahun laporan yang dipilih tidak valid.');
+    }
     if (store.findCategory(categoryId) == null) {
       return ActionResult.failure('Kategori tidak ditemukan.');
     }
@@ -161,6 +185,12 @@ class MockEmissionRepository implements EmissionRepository {
         isUnauthorized: true,
       );
     }
+    if (!_isValidYear(year)) {
+      return ActionResult.failure('Tahun laporan yang dipilih tidak valid.');
+    }
+    if (categoryId != null && store.findCategory(categoryId) == null) {
+      return ActionResult.failure('Kategori yang dipilih tidak sesuai.');
+    }
 
     final filtered = account.items.where((item) {
       final matchesYear = item.periodStart.startsWith('$year-');
@@ -191,54 +221,20 @@ class MockEmissionRepository implements EmissionRepository {
     Map<String, dynamic> details = const {},
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 120));
-    final category = store.findCategory(categoryId);
-    if (category == null) {
-      return ActionResult.failure('Kategori yang dipilih tidak sesuai.');
-    }
-    final factor = store.findFactor(factorId);
-    if (factor == null) {
-      return ActionResult.failure('Sumber faktor emisi yang dipilih tidak sesuai.');
-    }
-    if (factor.categoryId != categoryId) {
+    final account = await store.resolveActiveAccount();
+    if (account == null) {
       return ActionResult.failure(
-        'Sumber faktor emisi tidak cocok dengan kategori ini.',
-      );
-    }
-    if (calculationMethod != 'actual' && calculationMethod != 'estimate') {
-      return ActionResult.failure('Pilih metode perhitungan yang tersedia.');
-    }
-    if (calculationMethod == 'estimate' && !category.supportsEstimate) {
-      return ActionResult.failure(
-        'Kategori ini memakai pengisian jumlah langsung.',
+        AppMessages.sessionExpired,
+        isUnauthorized: true,
       );
     }
 
-    double resolvedQuantity = quantity;
-    if (calculationMethod == 'estimate') {
-      final estimatedQty = store.resolveEstimateQuantity(
-        categoryId: categoryId,
-        details: details,
-      );
-      if (estimatedQty == null) {
-        return ActionResult.failure(
-          'Lengkapi rincian perhitungan perkiraan terlebih dulu.',
-        );
-      }
-      resolvedQuantity = estimatedQty;
-    } else if (resolvedQuantity <= 0) {
-      return ActionResult.failure(
-        'Jumlah aktivitas harus berupa angka lebih dari 0.',
-      );
-    }
-
-    final co2eTon = store.calculateCo2eTon(resolvedQuantity, factor.factor);
-    return ActionResult.success(
-      EstimateResult(
-        quantity: resolvedQuantity,
-        unit: factor.unit,
-        factor: factor.factor,
-        co2eTon: co2eTon,
-      ),
+    return _calculateEstimate(
+      categoryId: categoryId,
+      calculationMethod: calculationMethod,
+      factorId: factorId,
+      quantity: quantity,
+      details: details,
     );
   }
 
@@ -270,7 +266,7 @@ class MockEmissionRepository implements EmissionRepository {
       return ActionResult.failure(periodError);
     }
 
-    final estimate = await estimateItem(
+    final estimate = _calculateEstimate(
       categoryId: categoryId,
       calculationMethod: calculationMethod,
       factorId: factorId,
@@ -293,15 +289,15 @@ class MockEmissionRepository implements EmissionRepository {
       factorName: factor.name,
       unit: factor.unit,
       quantity: estimate.data!.quantity,
-      periodStart: periodStart,
-      periodEnd: periodEnd,
+      periodStart: periodStart.trim(),
+      periodEnd: periodEnd.trim(),
       dataSource: (dataSource ?? '').trim().isEmpty ? null : dataSource!.trim(),
       details: Map<String, dynamic>.from(details),
       co2eTon: estimate.data!.co2eTon,
     );
 
     account.items.add(item);
-    final year = int.tryParse(periodStart.substring(0, 4)) ?? 2026;
+    final year = int.tryParse(item.periodStart.substring(0, 4)) ?? 2026;
     account.categoryStatuses[store.statusKey(categoryId, year)] = 'draft';
     final categoryTotal = _sumCategoryYear(account, categoryId, year);
 
@@ -349,8 +345,8 @@ class MockEmissionRepository implements EmissionRepository {
     final nextMethod = calculationMethod ?? existing.calculationMethod;
     final nextFactorId = factorId ?? existing.factorId;
     final nextQuantity = quantity ?? existing.quantity;
-    final nextStart = periodStart ?? existing.periodStart;
-    final nextEnd = periodEnd ?? existing.periodEnd;
+    final nextStart = (periodStart ?? existing.periodStart).trim();
+    final nextEnd = (periodEnd ?? existing.periodEnd).trim();
     final nextDetails = details ?? existing.details;
 
     final periodError = _validatePeriod(nextStart, nextEnd);
@@ -358,7 +354,7 @@ class MockEmissionRepository implements EmissionRepository {
       return ActionResult.failure(periodError);
     }
 
-    final estimate = await estimateItem(
+    final estimate = _calculateEstimate(
       categoryId: existing.categoryId,
       calculationMethod: nextMethod,
       factorId: nextFactorId,
@@ -390,10 +386,26 @@ class MockEmissionRepository implements EmissionRepository {
     );
 
     account.items[index] = updated;
-    final year = int.tryParse(nextStart.substring(0, 4)) ?? 2026;
-    account.categoryStatuses[store.statusKey(existing.categoryId, year)] =
+    final oldYear = int.tryParse(existing.periodStart.substring(0, 4)) ?? 2026;
+    final newYear = int.tryParse(nextStart.substring(0, 4)) ?? 2026;
+    if (oldYear != newYear) {
+      final oldRemaining = account.items
+          .where(
+            (item) =>
+                item.categoryId == existing.categoryId &&
+                item.periodStart.startsWith('$oldYear-'),
+          )
+          .length;
+      account.categoryStatuses[store.statusKey(existing.categoryId, oldYear)] =
+          oldRemaining > 0 ? 'draft' : 'not_started';
+    }
+    account.categoryStatuses[store.statusKey(existing.categoryId, newYear)] =
         'draft';
-    final categoryTotal = _sumCategoryYear(account, existing.categoryId, year);
+    final categoryTotal = _sumCategoryYear(
+      account,
+      existing.categoryId,
+      newYear,
+    );
 
     return ActionResult.success(
       ItemMutationResult(
@@ -446,6 +458,66 @@ class MockEmissionRepository implements EmissionRepository {
     );
   }
 
+  ActionResult<EstimateResult> _calculateEstimate({
+    required int categoryId,
+    required String calculationMethod,
+    required int factorId,
+    required double quantity,
+    required Map<String, dynamic> details,
+  }) {
+    final category = store.findCategory(categoryId);
+    if (category == null) {
+      return ActionResult.failure('Kategori yang dipilih tidak sesuai.');
+    }
+    final factor = store.findFactor(factorId);
+    if (factor == null) {
+      return ActionResult.failure(
+        'Sumber faktor emisi yang dipilih tidak sesuai.',
+      );
+    }
+    if (factor.categoryId != categoryId) {
+      return ActionResult.failure(
+        'Sumber faktor emisi tidak cocok dengan kategori ini.',
+      );
+    }
+    if (calculationMethod != 'actual' && calculationMethod != 'estimate') {
+      return ActionResult.failure('Pilih metode perhitungan yang tersedia.');
+    }
+    if (calculationMethod == 'estimate' && !category.supportsEstimate) {
+      return ActionResult.failure(
+        'Kategori ini memakai pengisian jumlah langsung.',
+      );
+    }
+
+    double resolvedQuantity = quantity;
+    if (calculationMethod == 'estimate') {
+      final estimatedQty = store.resolveEstimateQuantity(
+        categoryId: categoryId,
+        details: details,
+      );
+      if (estimatedQty == null) {
+        return ActionResult.failure(
+          'Lengkapi rincian perhitungan perkiraan terlebih dulu.',
+        );
+      }
+      resolvedQuantity = estimatedQty;
+    } else if (resolvedQuantity <= 0) {
+      return ActionResult.failure(
+        'Jumlah aktivitas harus berupa angka lebih dari 0.',
+      );
+    }
+
+    final co2eTon = store.calculateCo2eTon(resolvedQuantity, factor.factor);
+    return ActionResult.success(
+      EstimateResult(
+        quantity: resolvedQuantity,
+        unit: factor.unit,
+        factor: factor.factor,
+        co2eTon: co2eTon,
+      ),
+    );
+  }
+
   double _sumCategoryYear(
     MockAccountRecord account,
     int categoryId,
@@ -461,10 +533,14 @@ class MockEmissionRepository implements EmissionRepository {
     return store.roundTwo(sum);
   }
 
+  bool _isValidYear(int year) {
+    return year >= 2000 && year <= 2100;
+  }
+
   String? _validatePeriod(String periodStart, String periodEnd) {
     final regex = RegExp(r'^(\d{4})-(0[1-9]|1[0-2])$');
-    final startMatch = regex.firstMatch(periodStart);
-    final endMatch = regex.firstMatch(periodEnd);
+    final startMatch = regex.firstMatch(periodStart.trim());
+    final endMatch = regex.firstMatch(periodEnd.trim());
     if (startMatch == null || endMatch == null) {
       return 'Bulan selesai tidak boleh lebih awal dari bulan mulai dan harus di tahun yang sama.';
     }

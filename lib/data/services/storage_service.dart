@@ -10,6 +10,7 @@ class StorageService {
   static const String _keyCategoriesCache = 'cmetric_categories_cache';
 
   SharedPreferences? _prefs;
+  String? _cachedAuthKey;
 
   Future<SharedPreferences> _getPrefs() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -17,6 +18,7 @@ class StorageService {
   }
 
   Future<void> saveSession(AuthSession session) async {
+    _cachedAuthKey = session.authKey;
     final prefs = await _getPrefs();
     await prefs.setString(_keyAuthKey, session.authKey);
     await prefs.setString(_keyCompanyName, session.companyName);
@@ -27,8 +29,10 @@ class StorageService {
     final prefs = await _getPrefs();
     final authKey = prefs.getString(_keyAuthKey);
     if (authKey == null || authKey.isEmpty) {
+      _cachedAuthKey = null;
       return null;
     }
+    _cachedAuthKey = authKey;
 
     return AuthSession(
       authKey: authKey,
@@ -38,12 +42,31 @@ class StorageService {
   }
 
   Future<String?> loadAuthKey() async {
+    if (_cachedAuthKey != null && _cachedAuthKey!.isNotEmpty) {
+      return _cachedAuthKey;
+    }
     final prefs = await _getPrefs();
     final authKey = prefs.getString(_keyAuthKey);
     if (authKey == null || authKey.isEmpty) {
+      _cachedAuthKey = null;
       return null;
     }
+    _cachedAuthKey = authKey;
     return authKey;
+  }
+
+  Future<String?> loadCompanyName() async {
+    final prefs = await _getPrefs();
+    final name = prefs.getString(_keyCompanyName);
+    if (name == null || name.isEmpty) {
+      return null;
+    }
+    return name;
+  }
+
+  Future<bool> isProfileCompleted() async {
+    final prefs = await _getPrefs();
+    return prefs.getBool(_keyProfileCompleted) ?? false;
   }
 
   Future<void> updateProfileCompleted(
@@ -58,6 +81,7 @@ class StorageService {
   }
 
   Future<void> clearSession() async {
+    _cachedAuthKey = null;
     final prefs = await _getPrefs();
     await prefs.remove(_keyAuthKey);
     await prefs.remove(_keyCompanyName);
@@ -67,6 +91,10 @@ class StorageService {
   Future<void> saveCategoriesCache(String jsonString) async {
     final prefs = await _getPrefs();
     await prefs.setString(_keyCategoriesCache, jsonString);
+  }
+
+  Future<void> saveCategoriesList(List<Map<String, dynamic>> categories) async {
+    await saveCategoriesCache(jsonEncode(categories));
   }
 
   Future<List<Map<String, dynamic>>?> loadCategoriesCache() async {
@@ -80,9 +108,19 @@ class StorageService {
       if (decoded is List) {
         return decoded.whereType<Map<String, dynamic>>().toList();
       }
+      if (decoded is Map<String, dynamic> && decoded['categories'] is List) {
+        return (decoded['categories'] as List)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+      }
       return null;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> clearCategoriesCache() async {
+    final prefs = await _getPrefs();
+    await prefs.remove(_keyCategoriesCache);
   }
 }
