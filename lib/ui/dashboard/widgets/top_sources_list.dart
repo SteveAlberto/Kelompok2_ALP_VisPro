@@ -1,188 +1,174 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/domain/models/dashboard_data.dart';
-import 'package:c_metric/domain/rules/messages.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
-import 'package:c_metric/ui/shared/primary_button.dart';
 import 'package:flutter/material.dart';
 
 class TopSourcesListCard extends StatelessWidget {
+  static const List<Color> _segmentColors = [
+    Color(0xFF004795),
+    Color(0xFF223145),
+    Color(0xFF3A6566),
+    Color(0xFF8EA4C8),
+  ];
+
+  final int year;
   final List<TopEmissionSource> sources;
   final VoidCallback onOpenRecommendations;
 
   const TopSourcesListCard({
     super.key,
+    required this.year,
     required this.sources,
     required this.onOpenRecommendations,
   });
 
-  Color _scopeColor(int scope) {
-    switch (scope) {
-      case 1:
-        return AppTheme.primary;
-      case 2:
-        return const Color(0xFF0F766E);
-      default:
-        return AppTheme.warning;
-    }
+  Color _colorAt(int index) {
+    return _segmentColors[index % _segmentColors.length];
   }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Sumber Emisi Terbesar',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'Kontribusi terbesar berdasarkan kategori tercatat',
-              style: TextStyle(
-                fontSize: 12,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (sources.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  'Belum ada sumber emisi tercatat pada tahun ini.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              )
-            else
-              for (var index = 0; index < sources.length; index++) ...[
-                if (index > 0) const SizedBox(height: 12),
-                _SourceRow(
-                  rank: index + 1,
-                  source: sources[index],
-                  accent: _scopeColor(sources[index].scope),
-                ),
-              ],
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: 'Lihat Fokus Penurunan',
-              icon: Icons.eco_outlined,
-              onPressed: onOpenRecommendations,
-            ),
-          ],
-        ),
-      ),
+    final totalShare = sources.fold<double>(
+      0,
+      (sum, item) => sum + (item.sharePercent > 0 ? item.sharePercent : 0),
     );
-  }
-}
 
-class _SourceRow extends StatelessWidget {
-  final int rank;
-  final TopEmissionSource source;
-  final Color accent;
-
-  const _SourceRow({
-    required this.rank,
-    required this.source,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ratio = (source.sharePercent / 100).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppTheme.primarySoft,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '$rank',
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC2C6D4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Sumber Emisi Terbesar (Tahun $year)',
                 style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF3A6566),
+                  letterSpacing: -0.1,
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    source.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.textPrimary,
-                    ),
+              InkWell(
+                onTap: onOpenRecommendations,
+                borderRadius: BorderRadius.circular(6),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Lihat Rekomendasi',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF004795),
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 15,
+                        color: Color(0xFF004795),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    AppMessages.scopeShortLabel(source.scope),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 14,
+              width: double.infinity,
+              color: const Color(0xFFDEE2F0),
+              child: totalShare <= 0
+                  ? const SizedBox.shrink()
+                  : Row(
+                      children: [
+                        for (var index = 0; index < sources.length; index++)
+                          if (sources[index].sharePercent > 0)
+                            Expanded(
+                              flex: (sources[index].sharePercent * 10)
+                                  .round()
+                                  .clamp(1, 1000),
+                              child: Container(color: _colorAt(index)),
+                            ),
+                      ],
                     ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (sources.isEmpty)
+            const Text(
+              'Belum ada sumber emisi tercatat pada tahun ini.',
+              style: TextStyle(
+                fontSize: 13,
+                color: Color(0xFF44474F),
+              ),
+            )
+          else
+            Column(
+              children: [
+                for (var index = 0; index < sources.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _colorAt(index),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          sources[index].name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF44474F),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        NumberFormatter.tonsCo2e(sources[index].co2eTon),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF44474F),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        NumberFormatter.percent(sources[index].sharePercent),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF191C20),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  NumberFormatter.tonsCo2e(source.co2eTon),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  NumberFormatter.percent(source.sharePercent),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
-                  ),
-                ),
               ],
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            value: ratio,
-            minHeight: 6,
-            backgroundColor: AppTheme.neutralSoft,
-            valueColor: AlwaysStoppedAnimation<Color>(accent),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

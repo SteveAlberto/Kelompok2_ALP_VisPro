@@ -6,8 +6,6 @@ import 'package:c_metric/domain/models/category_summary.dart';
 import 'package:c_metric/domain/models/dashboard_data.dart';
 import 'package:flutter/foundation.dart';
 
-enum DashboardTrendMode { total, perScope }
-
 class DashboardViewModel extends ChangeNotifier {
   static const List<int> availableYears = [2024, 2025, 2026];
 
@@ -16,7 +14,7 @@ class DashboardViewModel extends ChangeNotifier {
   final SessionController sessionController;
 
   int _selectedYear = AppConfig.defaultYear;
-  DashboardTrendMode _trendMode = DashboardTrendMode.total;
+  int? _selectedMonthIndex;
   DashboardData? _dashboard;
   CategorySummaryResponse? _summary;
   bool _isLoading = false;
@@ -29,7 +27,7 @@ class DashboardViewModel extends ChangeNotifier {
   });
 
   int get selectedYear => _selectedYear;
-  DashboardTrendMode get trendMode => _trendMode;
+  int? get selectedMonthIndex => _selectedMonthIndex;
   DashboardData? get dashboard => _dashboard;
   CategorySummaryResponse? get summary => _summary;
   bool get isLoading => _isLoading;
@@ -87,6 +85,37 @@ class DashboardViewModel extends ChangeNotifier {
     });
   }
 
+  MonthlyTrendPoint? get selectedMonthPoint {
+    final index = _selectedMonthIndex;
+    if (index == null || index < 0 || index > 11) {
+      return null;
+    }
+    return monthlyTrend[index];
+  }
+
+  double? get selectedMonthChangePercent {
+    final index = _selectedMonthIndex;
+    if (index == null || index <= 0 || index > 11) {
+      return null;
+    }
+    final list = monthlyTrend;
+    final previous = list[index - 1].total;
+    final current = list[index].total;
+    if (previous <= 0) {
+      return null;
+    }
+    return ((current - previous) / previous) * 100;
+  }
+
+  void selectMonth(int? monthIndex) {
+    if (monthIndex == _selectedMonthIndex) {
+      _selectedMonthIndex = null;
+    } else {
+      _selectedMonthIndex = monthIndex;
+    }
+    notifyListeners();
+  }
+
   Future<void> loadDashboard({bool showLoader = true}) async {
     if (showLoader) {
       _isLoading = true;
@@ -130,14 +159,7 @@ class DashboardViewModel extends ChangeNotifier {
       return;
     }
     _selectedYear = year;
+    _selectedMonthIndex = null;
     await loadDashboard();
-  }
-
-  void setTrendMode(DashboardTrendMode mode) {
-    if (_trendMode == mode) {
-      return;
-    }
-    _trendMode = mode;
-    notifyListeners();
   }
 }

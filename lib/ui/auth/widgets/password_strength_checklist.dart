@@ -1,4 +1,3 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class PasswordStrengthChecklist extends StatelessWidget {
@@ -14,7 +13,7 @@ class PasswordStrengthChecklist extends StatelessWidget {
   });
 
   Widget _ruleRow(String label, bool isMet) {
-    final color = isMet ? AppTheme.primary : AppTheme.textSecondary;
+    final color = isMet ? const Color(0xFF00561C) : const Color(0xFF44474F);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(

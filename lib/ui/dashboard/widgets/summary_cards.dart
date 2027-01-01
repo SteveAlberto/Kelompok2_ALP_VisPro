@@ -1,272 +1,274 @@
-import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/domain/models/dashboard_data.dart';
 import 'package:c_metric/domain/rules/messages.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
-import 'package:c_metric/ui/shared/status_badge.dart';
 import 'package:flutter/material.dart';
 
 class DashboardSummaryCards extends StatelessWidget {
   final DashboardData dashboard;
+  final MonthlyTrendPoint? selectedMonth;
+  final double? selectedMonthChangePercent;
   final int completedCategoriesCount;
   final int totalCategoriesCount;
+  final VoidCallback onOpenCalculator;
 
   const DashboardSummaryCards({
     super.key,
     required this.dashboard,
+    this.selectedMonth,
+    this.selectedMonthChangePercent,
     required this.completedCategoriesCount,
     required this.totalCategoriesCount,
+    required this.onOpenCalculator,
   });
 
-  Color _scopeColor(int scope) {
-    switch (scope) {
-      case 1:
-        return AppTheme.primary;
-      case 2:
-        return const Color(0xFF0F766E);
-      default:
-        return AppTheme.warning;
+  String _selectedMonthName() {
+    final point = selectedMonth;
+    if (point == null) {
+      return '';
     }
+    final shortName = NumberFormatter.monthShortFromYearMonth(point.month);
+    const fullNames = {
+      'Jan': 'Januari',
+      'Feb': 'Februari',
+      'Mar': 'Maret',
+      'Apr': 'April',
+      'Mei': 'Mei',
+      'Jun': 'Juni',
+      'Jul': 'Juli',
+      'Agu': 'Agustus',
+      'Sep': 'September',
+      'Okt': 'Oktober',
+      'Nov': 'November',
+      'Des': 'Desember',
+    };
+    return fullNames[shortName] ?? shortName;
   }
 
-  Color _scopeSoftColor(int scope) {
-    switch (scope) {
-      case 1:
-        return AppTheme.primarySoft;
-      case 2:
-        return const Color(0xFFE6F4F1);
-      default:
-        return AppTheme.warningSoft;
-    }
-  }
-
-  IconData _scopeIcon(int scope) {
-    switch (scope) {
-      case 1:
-        return Icons.local_shipping_outlined;
-      case 2:
-        return Icons.bolt_rounded;
-      default:
-        return Icons.inventory_2_outlined;
-    }
-  }
-
-  Widget _buildComparisonBadge() {
-    final change = dashboard.changeVsPreviousYearPercent;
-    if (change == null) {
-      return const StatusBadge(
-        label: 'Belum ada pembanding tahun lalu',
-        textColor: AppTheme.textSecondary,
-        backgroundColor: AppTheme.neutralSoft,
-      );
-    }
-
-    final isDown = change <= 0;
-    final textColor = isDown ? AppTheme.primary : AppTheme.danger;
-    final background = isDown ? AppTheme.primarySoft : AppTheme.dangerSoft;
-
+  Widget _kpiCard({
+    required String title,
+    Widget? trailing,
+    required String valueText,
+    required bool isEmptyValue,
+    required String subtitle,
+    String? linkLabel,
+    VoidCallback? onLinkTap,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFC2C6D4)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(
-            isDown ? Icons.trending_down_rounded : Icons.trending_up_rounded,
-            size: 14,
-            color: textColor,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF44474F),
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 4),
+                trailing,
+              ],
+            ],
           ),
-          const SizedBox(width: 5),
-          Flexible(
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
             child: Text(
-              '${NumberFormatter.percent(change, showSign: true)} dibanding tahun lalu',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              valueText,
               style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: textColor,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: isEmptyValue
+                    ? const Color(0xFF6B7280)
+                    : const Color(0xFF191C20),
+                letterSpacing: -0.3,
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScopeCard(int scope) {
-    final data = dashboard.scopeByNumber(scope);
-    final accent = _scopeColor(scope);
-    final soft = _scopeSoftColor(scope);
-    final ratio = (data.sharePercent / 100).clamp(0.0, 1.0);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: soft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(_scopeIcon(scope), color: accent, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppMessages.scopeLabel(scope),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        AppMessages.scopeSubtitle(scope),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      NumberFormatter.tonsCo2e(data.co2eTon),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      NumberFormatter.percent(data.sharePercent),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF44474F),
+              height: 1.3,
             ),
+          ),
+          if (linkLabel != null && onLinkTap != null) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 6,
-                backgroundColor: AppTheme.neutralSoft,
-                valueColor: AlwaysStoppedAnimation<Color>(accent),
+            InkWell(
+              onTap: onLinkTap,
+              borderRadius: BorderRadius.circular(4),
+              child: Text(
+                linkLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF004795),
+                  decoration: TextDecoration.underline,
+                  decorationColor: Color(0xFF004795),
+                ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final point = selectedMonth;
+    final isMonthly = point != null;
+    final monthName = _selectedMonthName();
+
+    final totalValue = isMonthly ? point.total : dashboard.totalCo2eTon;
+    final scope1Value =
+        isMonthly ? point.scope1 : dashboard.scopeByNumber(1).co2eTon;
+    final scope2Value =
+        isMonthly ? point.scope2 : dashboard.scopeByNumber(2).co2eTon;
+    final scope3Value =
+        isMonthly ? point.scope3 : dashboard.scopeByNumber(3).co2eTon;
+
+    final scope1Share = totalValue > 0
+        ? (isMonthly
+            ? (scope1Value / totalValue) * 100
+            : dashboard.scopeByNumber(1).sharePercent)
+        : 0.0;
+    final scope2Share = totalValue > 0
+        ? (isMonthly
+            ? (scope2Value / totalValue) * 100
+            : dashboard.scopeByNumber(2).sharePercent)
+        : 0.0;
+    final scope3Share = totalValue > 0
+        ? (isMonthly
+            ? (scope3Value / totalValue) * 100
+            : dashboard.scopeByNumber(3).sharePercent)
+        : 0.0;
+
+    final totalSubtitle = isMonthly
+        ? (selectedMonthChangePercent == null
+            ? 'Progres $completedCategoriesCount/$totalCategoriesCount kategori'
+            : '${selectedMonthChangePercent! <= 0 ? 'Turun' : 'Naik'} ${NumberFormatter.percent(selectedMonthChangePercent!.abs())} dari bulan sebelumnya')
+        : (dashboard.changeVsPreviousYearPercent == null
+            ? 'Belum ada pembanding tahun lalu'
+            : '${dashboard.changeVsPreviousYearPercent! <= 0 ? 'Turun' : 'Naik'} ${NumberFormatter.percent(dashboard.changeVsPreviousYearPercent!.abs())} dari tahun lalu');
+
+    final periodSuffix = isMonthly ? 'bulan $monthName' : 'tahun ${dashboard.year}';
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text(
-                      'Total Emisi Tahun Berjalan',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                    StatusBadge(
-                      label: NumberFormatter.yearRange(dashboard.year),
-                      textColor: AppTheme.primary,
-                      backgroundColor: AppTheme.primarySoft,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    NumberFormatter.tonsCo2e(dashboard.totalCo2eTon),
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textPrimary,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _kpiCard(
+                  title: isMonthly
+                      ? 'Total bulan $monthName'
+                      : 'Total Tahun ${dashboard.year}',
+                  trailing: const Text(
+                    'CO₂e',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF44474F),
                     ),
                   ),
+                  valueText: NumberFormatter.tonsCo2e(totalValue),
+                  isEmptyValue: false,
+                  subtitle: totalSubtitle,
                 ),
-                const SizedBox(height: 10),
-                _buildComparisonBadge(),
-                const SizedBox(height: 12),
-                const Divider(),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.fact_check_outlined,
-                      size: 16,
-                      color: AppTheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Progres pengisian: $completedCategoriesCount/$totalCategoriesCount kategori',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _kpiCard(
+                  title: AppMessages.scopeShortLabel(1),
+                  trailing: const Icon(
+                    Icons.local_shipping_outlined,
+                    size: 16,
+                    color: Color(0xFF223145),
+                  ),
+                  valueText: scope1Value > 0
+                      ? NumberFormatter.tonsCo2e(scope1Value)
+                      : 'Belum diisi',
+                  isEmptyValue: scope1Value <= 0,
+                  subtitle: scope1Value > 0
+                      ? '${NumberFormatter.percent(scope1Share)} dari total $periodSuffix'
+                      : 'Menunggu data $periodSuffix',
+                  linkLabel: 'Lihat Rincian Data',
+                  onLinkTap: onOpenCalculator,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 10),
-        _buildScopeCard(1),
-        const SizedBox(height: 10),
-        _buildScopeCard(2),
-        const SizedBox(height: 10),
-        _buildScopeCard(3),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _kpiCard(
+                  title: AppMessages.scopeShortLabel(2),
+                  trailing: const Icon(
+                    Icons.bolt_rounded,
+                    size: 16,
+                    color: Color(0xFF004795),
+                  ),
+                  valueText: scope2Value > 0
+                      ? NumberFormatter.tonsCo2e(scope2Value)
+                      : 'Belum diisi',
+                  isEmptyValue: scope2Value <= 0,
+                  subtitle: scope2Value > 0
+                      ? '${NumberFormatter.percent(scope2Share)} dari total $periodSuffix'
+                      : 'Menunggu data $periodSuffix',
+                  linkLabel: 'Lihat Rincian Data',
+                  onLinkTap: onOpenCalculator,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _kpiCard(
+                  title: AppMessages.scopeShortLabel(3),
+                  trailing: const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 16,
+                    color: Color(0xFF3A6566),
+                  ),
+                  valueText: scope3Value > 0
+                      ? NumberFormatter.tonsCo2e(scope3Value)
+                      : 'Belum diisi',
+                  isEmptyValue: scope3Value <= 0,
+                  subtitle: scope3Value > 0
+                      ? '${NumberFormatter.percent(scope3Share)} dari total $periodSuffix'
+                      : 'Menunggu data $periodSuffix',
+                  linkLabel: 'Lihat Rincian Data',
+                  onLinkTap: onOpenCalculator,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
