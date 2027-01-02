@@ -20,6 +20,9 @@ class MockDashboardRepository implements DashboardRepository {
         isUnauthorized: true,
       );
     }
+    if (year < 2000 || year > 2100) {
+      return ActionResult.failure('Tahun laporan yang dipilih tidak valid.');
+    }
 
     final yearItems = account.items
         .where((item) => item.periodStart.startsWith('$year-'))
@@ -61,7 +64,8 @@ class MockDashboardRepository implements DashboardRepository {
 
     final scopes = [1, 2, 3].map((scope) {
       final value = store.roundTwo(scopeTotals[scope] ?? 0);
-      final share = totalCo2e > 0 ? store.roundTwo((value / totalCo2e) * 100) : 0.0;
+      final share =
+          totalCo2e > 0 ? store.roundTwo((value / totalCo2e) * 100) : 0.0;
       return ScopeEmission(
         scope: scope,
         co2eTon: value,
@@ -89,7 +93,8 @@ class MockDashboardRepository implements DashboardRepository {
     final topSources = sortedCategories.map((entry) {
       final category = store.findCategory(entry.key);
       final value = store.roundTwo(entry.value);
-      final share = totalCo2e > 0 ? store.roundTwo((value / totalCo2e) * 100) : 0.0;
+      final share =
+          totalCo2e > 0 ? store.roundTwo((value / totalCo2e) * 100) : 0.0;
       return TopEmissionSource(
         categoryId: entry.key,
         name: category?.name ?? '',
@@ -127,6 +132,13 @@ class MockDashboardRepository implements DashboardRepository {
     }
 
     final targetYear = year ?? DateTime.now().year;
+    if (targetYear < 2000 || targetYear > 2100) {
+      return ActionResult.failure('Tahun laporan yang dipilih tidak valid.');
+    }
+    if (scope != 'all' && scope != '1' && scope != '2' && scope != '3') {
+      return ActionResult.failure('Pilihan kelompok emisi tidak valid.');
+    }
+
     final hasItems = account.items.any(
       (item) => item.periodStart.startsWith('$targetYear-'),
     );
@@ -149,7 +161,9 @@ class MockDashboardRepository implements DashboardRepository {
       return parsedScope == item.scope;
     }).toList();
 
-    list.sort((a, b) => _priorityRank(a.priority).compareTo(_priorityRank(b.priority)));
+    list.sort(
+      (a, b) => _priorityRank(a.priority).compareTo(_priorityRank(b.priority)),
+    );
 
     return ActionResult.success(
       RecommendationListResponse(
