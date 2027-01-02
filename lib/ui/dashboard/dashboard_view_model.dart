@@ -24,12 +24,25 @@ class DashboardViewModel extends ChangeNotifier {
   CategorySummaryResponse? _summary;
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isDisposed = false;
 
   DashboardViewModel({
     required this.loadDashboardUseCase,
     required this.loadCategoriesUseCase,
     required this.sessionController,
   });
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
 
   int get selectedYear => _selectedYear;
   int? get selectedMonthIndex => _selectedMonthIndex;
@@ -118,14 +131,14 @@ class DashboardViewModel extends ChangeNotifier {
     } else {
       _selectedMonthIndex = monthIndex;
     }
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> loadDashboard({bool showLoader = true}) async {
     if (showLoader) {
       _isLoading = true;
       _errorMessage = null;
-      notifyListeners();
+      _safeNotify();
     } else {
       _errorMessage = null;
     }
@@ -134,10 +147,13 @@ class DashboardViewModel extends ChangeNotifier {
     final summaryFuture = loadCategoriesUseCase(year: _selectedYear);
     final dashboardResult = await dashboardFuture;
     final summaryResult = await summaryFuture;
+    if (_isDisposed) {
+      return;
+    }
 
     if (dashboardResult.isUnauthorized || summaryResult.isUnauthorized) {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
       await sessionController.handleUnauthorized();
       return;
     }
@@ -156,7 +172,7 @@ class DashboardViewModel extends ChangeNotifier {
     }
 
     _isLoading = false;
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> selectYear(int year) async {

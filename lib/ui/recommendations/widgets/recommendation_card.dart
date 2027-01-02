@@ -143,27 +143,37 @@ class RecommendationCard extends StatelessWidget {
           const Divider(color: _divider, height: 1),
           const SizedBox(height: 12),
           if (item.potentialReductionTon != null) ...[
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(
                     'Potensi penurunan',
                     style: TextStyle(
                       fontSize: 12,
                       color: _textSecondary,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  NumberFormatter.reductionTons(item.potentialReductionTon!),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: _tealHeading,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      NumberFormatter.reductionTons(
+                        item.potentialReductionTon!,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _tealHeading,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -197,7 +207,11 @@ class RecommendationCard extends StatelessWidget {
                 ? ElevatedButton.icon(
                     onPressed: onActionTap,
                     icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                    label: Text(actionLabel),
+                    label: Text(
+                      actionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _brandBlue,
                       foregroundColor: Colors.white,
@@ -222,7 +236,11 @@ class RecommendationCard extends StatelessWidget {
                       size: 18,
                       color: _tealHeading,
                     ),
-                    label: Text(actionLabel),
+                    label: Text(
+                      actionLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: _softBlue,
                       foregroundColor: _textPrimary,

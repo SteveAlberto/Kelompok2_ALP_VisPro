@@ -67,7 +67,7 @@ class CategoryCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 176),
+          constraints: const BoxConstraints(minHeight: 188),
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),

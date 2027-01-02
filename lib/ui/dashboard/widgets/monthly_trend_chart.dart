@@ -32,9 +32,27 @@ class MonthlyTrendChartCard extends StatelessWidget {
       maxValue = math.max(maxValue, math.max(point.total, stackedSum));
     }
     if (maxValue <= 0) {
-      return 10;
+      return 40;
     }
-    return maxValue * 1.25;
+    final rawStep = (maxValue * 1.2) / 4;
+    final magnitude = math.pow(10, (math.log(rawStep) / math.ln10).floor());
+    final normalized = rawStep / magnitude;
+    final double niceMultiplier;
+    if (normalized <= 1) {
+      niceMultiplier = 1;
+    } else if (normalized <= 2) {
+      niceMultiplier = 2;
+    } else if (normalized <= 2.5) {
+      niceMultiplier = 2.5;
+    } else if (normalized <= 4) {
+      niceMultiplier = 4;
+    } else if (normalized <= 5) {
+      niceMultiplier = 5;
+    } else {
+      niceMultiplier = 10;
+    }
+    final niceStep = (niceMultiplier * magnitude).ceilToDouble();
+    return niceStep * 4;
   }
 
   Widget _legendItem(String label, Color color) {

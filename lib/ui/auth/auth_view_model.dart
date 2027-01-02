@@ -15,12 +15,25 @@ class AuthViewModel extends ChangeNotifier {
   String? _errorMessage;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isDisposed = false;
 
   AuthViewModel({
     required this.loginUseCase,
     required this.registerUseCase,
     required this.sessionController,
   });
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
 
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -29,18 +42,18 @@ class AuthViewModel extends ChangeNotifier {
 
   void togglePasswordVisibility() {
     _obscurePassword = !_obscurePassword;
-    notifyListeners();
+    _safeNotify();
   }
 
   void toggleConfirmPasswordVisibility() {
     _obscureConfirmPassword = !_obscureConfirmPassword;
-    notifyListeners();
+    _safeNotify();
   }
 
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -145,25 +158,28 @@ class AuthViewModel extends ChangeNotifier {
   }) async {
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     final result = await loginUseCase(
       email: email.trim(),
       password: password,
     );
+    if (_isDisposed) {
+      return result;
+    }
 
     _isLoading = false;
 
     if (result.isFailure || result.data == null) {
       _errorMessage = result.message;
-      notifyListeners();
+      _safeNotify();
       if (result.isUnauthorized) {
         await sessionController.handleUnauthorized();
       }
       return result;
     }
 
-    notifyListeners();
+    _safeNotify();
     sessionController.onLoggedIn(result.data!);
     return result;
   }
@@ -180,7 +196,7 @@ class AuthViewModel extends ChangeNotifier {
   }) async {
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     final result = await registerUseCase(
       companyName: companyName.trim(),
@@ -192,13 +208,16 @@ class AuthViewModel extends ChangeNotifier {
       password: password,
       passwordConfirm: passwordConfirm,
     );
+    if (_isDisposed) {
+      return result;
+    }
 
     _isLoading = false;
 
     if (result.isFailure) {
       _errorMessage = result.message;
     }
-    notifyListeners();
+    _safeNotify();
     return result;
   }
 }

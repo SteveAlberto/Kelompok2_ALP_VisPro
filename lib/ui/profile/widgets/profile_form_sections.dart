@@ -288,7 +288,7 @@ class ProfileFormSections extends StatelessWidget {
           onChanged: enabled ? onProvinceChanged : null,
         ),
         const SizedBox(height: 14),
-        _fieldLabel('Kawasan industri'),
+        _fieldLabel('Kawasan industri (opsional)'),
         TextFormField(
           controller: industrialAreaController,
           enabled: enabled,

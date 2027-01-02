@@ -52,8 +52,10 @@ class DashboardSummaryCards extends StatelessWidget {
     required String subtitle,
     String? linkLabel,
     VoidCallback? onLinkTap,
+    String? footerLabel,
   }) {
     return Container(
+      constraints: const BoxConstraints(minHeight: 142),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -61,8 +63,8 @@ class DashboardSummaryCards extends StatelessWidget {
         border: Border.all(color: const Color(0xFFC2C6D4)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -85,19 +87,25 @@ class DashboardSummaryCards extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              valueText,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: isEmptyValue
-                    ? const Color(0xFF6B7280)
-                    : const Color(0xFF191C20),
-                letterSpacing: -0.3,
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 28,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  valueText,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: isEmptyValue
+                        ? const Color(0xFF6B7280)
+                        : const Color(0xFF191C20),
+                    letterSpacing: -0.3,
+                  ),
+                ),
               ),
             ),
           ),
@@ -128,6 +136,18 @@ class DashboardSummaryCards extends StatelessWidget {
                   decoration: TextDecoration.underline,
                   decorationColor: Color(0xFF004795),
                 ),
+              ),
+            ),
+          ] else if (footerLabel != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              footerLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF00561C),
               ),
             ),
           ],
@@ -178,96 +198,95 @@ class DashboardSummaryCards extends StatelessWidget {
 
     return Column(
       children: [
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _kpiCard(
-                  title: isMonthly
-                      ? 'Total bulan $monthName'
-                      : 'Total Tahun ${dashboard.year}',
-                  trailing: const Text(
-                    'CO₂e',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF44474F),
-                    ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _kpiCard(
+                title: isMonthly
+                    ? 'Total bulan $monthName'
+                    : 'Total Tahun ${dashboard.year}',
+                trailing: const Text(
+                  'CO₂e',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF44474F),
                   ),
-                  valueText: NumberFormatter.tonsCo2e(totalValue),
-                  isEmptyValue: false,
-                  subtitle: totalSubtitle,
                 ),
+                valueText: NumberFormatter.tonsCo2e(totalValue),
+                isEmptyValue: false,
+                subtitle: totalSubtitle,
+                footerLabel: isMonthly
+                    ? 'Tampilan rincian bulanan'
+                    : 'Progres $completedCategoriesCount/$totalCategoriesCount kategori',
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _kpiCard(
-                  title: AppMessages.scopeShortLabel(1),
-                  trailing: const Icon(
-                    Icons.local_shipping_outlined,
-                    size: 16,
-                    color: Color(0xFF223145),
-                  ),
-                  valueText: scope1Value > 0
-                      ? NumberFormatter.tonsCo2e(scope1Value)
-                      : 'Belum diisi',
-                  isEmptyValue: scope1Value <= 0,
-                  subtitle: scope1Value > 0
-                      ? '${NumberFormatter.percent(scope1Share)} dari total $periodSuffix'
-                      : 'Menunggu data $periodSuffix',
-                  linkLabel: 'Lihat Rincian Data',
-                  onLinkTap: onOpenCalculator,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _kpiCard(
+                title: AppMessages.scopeShortLabel(1),
+                trailing: const Icon(
+                  Icons.local_shipping_outlined,
+                  size: 16,
+                  color: Color(0xFF223145),
                 ),
+                valueText: scope1Value > 0
+                    ? NumberFormatter.tonsCo2e(scope1Value)
+                    : 'Belum diisi',
+                isEmptyValue: scope1Value <= 0,
+                subtitle: scope1Value > 0
+                    ? '${NumberFormatter.percent(scope1Share)} dari total $periodSuffix'
+                    : 'Menunggu data $periodSuffix',
+                linkLabel: 'Lihat Rincian Data',
+                onLinkTap: onOpenCalculator,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _kpiCard(
-                  title: AppMessages.scopeShortLabel(2),
-                  trailing: const Icon(
-                    Icons.bolt_rounded,
-                    size: 16,
-                    color: Color(0xFF004795),
-                  ),
-                  valueText: scope2Value > 0
-                      ? NumberFormatter.tonsCo2e(scope2Value)
-                      : 'Belum diisi',
-                  isEmptyValue: scope2Value <= 0,
-                  subtitle: scope2Value > 0
-                      ? '${NumberFormatter.percent(scope2Share)} dari total $periodSuffix'
-                      : 'Menunggu data $periodSuffix',
-                  linkLabel: 'Lihat Rincian Data',
-                  onLinkTap: onOpenCalculator,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _kpiCard(
+                title: AppMessages.scopeShortLabel(2),
+                trailing: const Icon(
+                  Icons.bolt_rounded,
+                  size: 16,
+                  color: Color(0xFF004795),
                 ),
+                valueText: scope2Value > 0
+                    ? NumberFormatter.tonsCo2e(scope2Value)
+                    : 'Belum diisi',
+                isEmptyValue: scope2Value <= 0,
+                subtitle: scope2Value > 0
+                    ? '${NumberFormatter.percent(scope2Share)} dari total $periodSuffix'
+                    : 'Menunggu data $periodSuffix',
+                linkLabel: 'Lihat Rincian Data',
+                onLinkTap: onOpenCalculator,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _kpiCard(
-                  title: AppMessages.scopeShortLabel(3),
-                  trailing: const Icon(
-                    Icons.inventory_2_outlined,
-                    size: 16,
-                    color: Color(0xFF3A6566),
-                  ),
-                  valueText: scope3Value > 0
-                      ? NumberFormatter.tonsCo2e(scope3Value)
-                      : 'Belum diisi',
-                  isEmptyValue: scope3Value <= 0,
-                  subtitle: scope3Value > 0
-                      ? '${NumberFormatter.percent(scope3Share)} dari total $periodSuffix'
-                      : 'Menunggu data $periodSuffix',
-                  linkLabel: 'Lihat Rincian Data',
-                  onLinkTap: onOpenCalculator,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _kpiCard(
+                title: AppMessages.scopeShortLabel(3),
+                trailing: const Icon(
+                  Icons.inventory_2_outlined,
+                  size: 16,
+                  color: Color(0xFF3A6566),
                 ),
+                valueText: scope3Value > 0
+                    ? NumberFormatter.tonsCo2e(scope3Value)
+                    : 'Belum diisi',
+                isEmptyValue: scope3Value <= 0,
+                subtitle: scope3Value > 0
+                    ? '${NumberFormatter.percent(scope3Share)} dari total $periodSuffix'
+                    : 'Menunggu data $periodSuffix',
+                linkLabel: 'Lihat Rincian Data',
+                onLinkTap: onOpenCalculator,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );

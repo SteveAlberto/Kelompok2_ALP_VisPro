@@ -100,6 +100,7 @@ class CompanyProfile {
   }
 
   Map<String, dynamic> toSavePayload() {
+    final area = (industrialArea ?? '').trim();
     return {
       'company_name': companyName.trim(),
       'industry_sector': industrySector.trim(),
@@ -108,7 +109,7 @@ class CompanyProfile {
       'postal_code': postalCode.trim(),
       'environmental_doc': (environmentalDoc ?? '').trim(),
       'province': (province ?? '').trim(),
-      'industrial_area': (industrialArea ?? '').trim(),
+      'industrial_area': area.isEmpty ? null : area,
     };
   }
 

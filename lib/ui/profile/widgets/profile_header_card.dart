@@ -13,8 +13,7 @@ class ProfileHeaderCard extends StatelessWidget {
 
   bool get _isComplete =>
       (profile.environmentalDoc ?? '').trim().isNotEmpty &&
-      (profile.province ?? '').trim().isNotEmpty &&
-      (profile.industrialArea ?? '').trim().isNotEmpty;
+      (profile.province ?? '').trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {

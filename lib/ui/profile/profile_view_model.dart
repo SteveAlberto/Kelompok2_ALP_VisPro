@@ -19,6 +19,7 @@ class ProfileViewModel extends ChangeNotifier {
   bool _isSaving = false;
   bool _isLoggingOut = false;
   String? _errorMessage;
+  bool _isDisposed = false;
 
   ProfileViewModel({
     required this.getProfileUseCase,
@@ -33,6 +34,18 @@ class ProfileViewModel extends ChangeNotifier {
   bool get isLoggingOut => _isLoggingOut;
   String? get errorMessage => _errorMessage;
 
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
   void seedProfile(CompanyProfile profile) {
     _profile = profile;
   }
@@ -40,7 +53,7 @@ class ProfileViewModel extends ChangeNotifier {
   void clearError() {
     if (_errorMessage != null) {
       _errorMessage = null;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -107,23 +120,23 @@ class ProfileViewModel extends ChangeNotifier {
   }
 
   String? validateIndustrialArea(String? value) {
-    if ((value ?? '').trim().isEmpty) {
-      return 'Masukkan nama kawasan industri atau lokasi pabrik dulu ya.';
-    }
     return null;
   }
 
   Future<ActionResult<CompanyProfile>> loadProfile() async {
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     final result = await getProfileUseCase();
+    if (_isDisposed) {
+      return result;
+    }
     _isLoading = false;
 
     if (result.isFailure || result.data == null) {
       _errorMessage = result.message;
-      notifyListeners();
+      _safeNotify();
       if (result.isUnauthorized) {
         await sessionController.handleUnauthorized();
       }
@@ -131,7 +144,7 @@ class ProfileViewModel extends ChangeNotifier {
     }
 
     _profile = result.data;
-    notifyListeners();
+    _safeNotify();
     return result;
   }
 
@@ -147,7 +160,7 @@ class ProfileViewModel extends ChangeNotifier {
   }) async {
     _isSaving = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     final current = _profile;
     final updated = CompanyProfile(
@@ -166,11 +179,14 @@ class ProfileViewModel extends ChangeNotifier {
     );
 
     final result = await saveProfileUseCase(updated);
+    if (_isDisposed) {
+      return result;
+    }
     _isSaving = false;
 
     if (result.isFailure) {
       _errorMessage = result.message;
-      notifyListeners();
+      _safeNotify();
       if (result.isUnauthorized) {
         await sessionController.handleUnauthorized();
       }
@@ -179,16 +195,16 @@ class ProfileViewModel extends ChangeNotifier {
 
     _profile = updated;
     sessionController.onProfileCompleted(companyName: updated.companyName);
-    notifyListeners();
+    _safeNotify();
     return result;
   }
 
   Future<void> logout() async {
     _isLoggingOut = true;
-    notifyListeners();
+    _safeNotify();
     await logoutUseCase();
-    await sessionController.logout();
+    sessionController.onLoggedOut();
     _isLoggingOut = false;
-    notifyListeners();
+    _safeNotify();
   }
 }
