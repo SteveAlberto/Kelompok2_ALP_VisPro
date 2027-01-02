@@ -37,7 +37,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void initState() {
     super.initState();
     _viewModel = AuthViewModel(
-      authRepository: widget.dependencies.authRepository,
+      loginUseCase: widget.dependencies.loginUseCase,
+      registerUseCase: widget.dependencies.registerUseCase,
       sessionController: widget.dependencies.sessionController,
     );
   }

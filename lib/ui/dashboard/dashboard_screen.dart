@@ -31,8 +31,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _viewModel = DashboardViewModel(
-      dashboardRepository: widget.dependencies.dashboardRepository,
-      emissionRepository: widget.dependencies.emissionRepository,
+      loadDashboardUseCase: widget.dependencies.loadDashboardUseCase,
+      loadCategoriesUseCase: widget.dependencies.loadCategoriesUseCase,
       sessionController: widget.dependencies.sessionController,
     );
     _viewModel.loadDashboard();
@@ -144,16 +144,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final companyName =
-        widget.dependencies.sessionController.session?.companyName ??
-            'C-Metric';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FF),
       body: SafeArea(
         child: ListenableBuilder(
-          listenable: _viewModel,
+          listenable: Listenable.merge([
+            _viewModel,
+            widget.dependencies.sessionController,
+          ]),
           builder: (context, _) {
+            final companyName =
+                widget.dependencies.sessionController.session?.companyName ??
+                    'C-Metric';
             if (_viewModel.isLoading) {
               return const LoadingView(message: 'Memuat ringkasan emisi...');
             }

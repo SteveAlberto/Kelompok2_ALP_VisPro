@@ -38,8 +38,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   void initState() {
     super.initState();
     _viewModel = ProfileViewModel(
-      profileRepository: widget.dependencies.profileRepository,
-      authRepository: widget.dependencies.authRepository,
+      getProfileUseCase: widget.dependencies.getProfileUseCase,
+      saveProfileUseCase: widget.dependencies.saveProfileUseCase,
+      logoutUseCase: widget.dependencies.logoutUseCase,
       sessionController: widget.dependencies.sessionController,
     );
     _loadInitialProfile();

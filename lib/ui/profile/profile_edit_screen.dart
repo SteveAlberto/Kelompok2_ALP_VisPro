@@ -54,8 +54,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         (initial.province ?? '').trim().isEmpty ? null : initial.province;
 
     _viewModel = ProfileViewModel(
-      profileRepository: widget.dependencies.profileRepository,
-      authRepository: widget.dependencies.authRepository,
+      getProfileUseCase: widget.dependencies.getProfileUseCase,
+      saveProfileUseCase: widget.dependencies.saveProfileUseCase,
+      logoutUseCase: widget.dependencies.logoutUseCase,
       sessionController: widget.dependencies.sessionController,
     );
     _viewModel.seedProfile(initial);

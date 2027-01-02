@@ -1,11 +1,14 @@
 import 'package:c_metric/app/app.dart';
-import 'package:c_metric/data/repositories/auth_repository.dart';
 import 'package:c_metric/domain/models/auth_session.dart';
 import 'package:c_metric/domain/results/action_result.dart';
+import 'package:c_metric/domain/rules/emission_rules.dart';
+import 'package:c_metric/domain/usecases/auth/login_usecase.dart';
+import 'package:c_metric/domain/usecases/auth/register_usecase.dart';
 import 'package:flutter/foundation.dart';
 
 class AuthViewModel extends ChangeNotifier {
-  final AuthRepository authRepository;
+  final LoginUseCase loginUseCase;
+  final RegisterUseCase registerUseCase;
   final SessionController sessionController;
 
   bool _isLoading = false;
@@ -14,7 +17,8 @@ class AuthViewModel extends ChangeNotifier {
   bool _obscureConfirmPassword = true;
 
   AuthViewModel({
-    required this.authRepository,
+    required this.loginUseCase,
+    required this.registerUseCase,
     required this.sessionController,
   });
 
@@ -51,8 +55,7 @@ class AuthViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return 'Masukkan email resmi perusahaan dulu ya.';
     }
-    final emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-    if (!emailPattern.hasMatch(trimmed)) {
+    if (!EmissionRules.isValidEmail(trimmed)) {
       return 'Format email belum sesuai.';
     }
     return null;
@@ -86,7 +89,7 @@ class AuthViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return 'Masukkan Nomor Induk Berusaha dulu ya.';
     }
-    if (!RegExp(r'^\d{13}$').hasMatch(trimmed)) {
+    if (!EmissionRules.isValidNib(trimmed)) {
       return 'Nomor NIB harus terdiri dari tepat 13 angka.';
     }
     return null;
@@ -108,7 +111,7 @@ class AuthViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return 'Masukkan kode pos perusahaan dulu ya.';
     }
-    if (!RegExp(r'^\d{5}$').hasMatch(trimmed)) {
+    if (!EmissionRules.isValidPostalCode(trimmed)) {
       return 'Kode pos harus terdiri dari tepat 5 angka.';
     }
     return null;
@@ -119,9 +122,7 @@ class AuthViewModel extends ChangeNotifier {
     if (password.isEmpty) {
       return 'Buat kata sandi akun dulu ya.';
     }
-    if (!hasMinLength(password) ||
-        !hasUppercase(password) ||
-        !hasNumber(password)) {
+    if (!EmissionRules.isValidPassword(password)) {
       return 'Kata sandi minimal 8 karakter dan wajib ada huruf besar serta angka.';
     }
     return null;
@@ -146,7 +147,7 @@ class AuthViewModel extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final result = await authRepository.login(
+    final result = await loginUseCase(
       email: email.trim(),
       password: password,
     );
@@ -181,7 +182,7 @@ class AuthViewModel extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final result = await authRepository.register(
+    final result = await registerUseCase(
       companyName: companyName.trim(),
       industrySector: industrySector.trim(),
       nib: nib.trim(),

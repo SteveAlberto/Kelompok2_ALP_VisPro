@@ -1,16 +1,16 @@
 import 'package:c_metric/app/app.dart';
 import 'package:c_metric/app/app_config.dart';
-import 'package:c_metric/data/repositories/dashboard_repository.dart';
-import 'package:c_metric/data/repositories/emission_repository.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
 import 'package:c_metric/domain/models/dashboard_data.dart';
+import 'package:c_metric/domain/usecases/calculator/load_categories_usecase.dart';
+import 'package:c_metric/domain/usecases/dashboard/load_dashboard_usecase.dart';
 import 'package:flutter/foundation.dart';
 
 class DashboardViewModel extends ChangeNotifier {
   static const List<int> availableYears = [2024, 2025, 2026];
 
-  final DashboardRepository dashboardRepository;
-  final EmissionRepository emissionRepository;
+  final LoadDashboardUseCase loadDashboardUseCase;
+  final LoadCategoriesUseCase loadCategoriesUseCase;
   final SessionController sessionController;
 
   int _selectedYear = AppConfig.defaultYear;
@@ -21,8 +21,8 @@ class DashboardViewModel extends ChangeNotifier {
   String? _errorMessage;
 
   DashboardViewModel({
-    required this.dashboardRepository,
-    required this.emissionRepository,
+    required this.loadDashboardUseCase,
+    required this.loadCategoriesUseCase,
     required this.sessionController,
   });
 
@@ -125,10 +125,10 @@ class DashboardViewModel extends ChangeNotifier {
       _errorMessage = null;
     }
 
-    final dashboardResult =
-        await dashboardRepository.getDashboard(year: _selectedYear);
-    final summaryResult =
-        await emissionRepository.getCategorySummary(year: _selectedYear);
+    final dashboardFuture = loadDashboardUseCase(year: _selectedYear);
+    final summaryFuture = loadCategoriesUseCase(year: _selectedYear);
+    final dashboardResult = await dashboardFuture;
+    final summaryResult = await summaryFuture;
 
     if (dashboardResult.isUnauthorized || summaryResult.isUnauthorized) {
       _isLoading = false;

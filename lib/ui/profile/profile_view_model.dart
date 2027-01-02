@@ -1,14 +1,17 @@
 import 'package:c_metric/app/app.dart';
-import 'package:c_metric/data/repositories/auth_repository.dart';
-import 'package:c_metric/data/repositories/profile_repository.dart';
 import 'package:c_metric/domain/models/company_profile.dart';
 import 'package:c_metric/domain/results/action_result.dart';
+import 'package:c_metric/domain/rules/emission_rules.dart';
 import 'package:c_metric/domain/rules/messages.dart';
+import 'package:c_metric/domain/usecases/auth/logout_usecase.dart';
+import 'package:c_metric/domain/usecases/profile/get_profile_usecase.dart';
+import 'package:c_metric/domain/usecases/profile/save_profile_usecase.dart';
 import 'package:flutter/foundation.dart';
 
 class ProfileViewModel extends ChangeNotifier {
-  final ProfileRepository profileRepository;
-  final AuthRepository authRepository;
+  final GetProfileUseCase getProfileUseCase;
+  final SaveProfileUseCase saveProfileUseCase;
+  final LogoutUseCase logoutUseCase;
   final SessionController sessionController;
 
   CompanyProfile? _profile;
@@ -18,8 +21,9 @@ class ProfileViewModel extends ChangeNotifier {
   String? _errorMessage;
 
   ProfileViewModel({
-    required this.profileRepository,
-    required this.authRepository,
+    required this.getProfileUseCase,
+    required this.saveProfileUseCase,
+    required this.logoutUseCase,
     required this.sessionController,
   });
 
@@ -59,7 +63,7 @@ class ProfileViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return 'Masukkan Nomor Induk Berusaha dulu ya.';
     }
-    if (!RegExp(r'^\d{13}$').hasMatch(trimmed)) {
+    if (!EmissionRules.isValidNib(trimmed)) {
       return 'Nomor NIB harus terdiri dari tepat 13 angka.';
     }
     return null;
@@ -81,7 +85,7 @@ class ProfileViewModel extends ChangeNotifier {
     if (trimmed.isEmpty) {
       return 'Masukkan kode pos perusahaan dulu ya.';
     }
-    if (!RegExp(r'^\d{5}$').hasMatch(trimmed)) {
+    if (!EmissionRules.isValidPostalCode(trimmed)) {
       return 'Kode pos harus terdiri dari tepat 5 angka.';
     }
     return null;
@@ -114,7 +118,7 @@ class ProfileViewModel extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    final result = await profileRepository.getProfile();
+    final result = await getProfileUseCase();
     _isLoading = false;
 
     if (result.isFailure || result.data == null) {
@@ -161,7 +165,7 @@ class ProfileViewModel extends ChangeNotifier {
       employeeCount: current?.employeeCount,
     );
 
-    final result = await profileRepository.saveProfile(updated);
+    final result = await saveProfileUseCase(updated);
     _isSaving = false;
 
     if (result.isFailure) {
@@ -174,7 +178,6 @@ class ProfileViewModel extends ChangeNotifier {
     }
 
     _profile = updated;
-    await authRepository.markProfileCompleted(companyName: updated.companyName);
     sessionController.onProfileCompleted(companyName: updated.companyName);
     notifyListeners();
     return result;
@@ -183,6 +186,7 @@ class ProfileViewModel extends ChangeNotifier {
   Future<void> logout() async {
     _isLoggingOut = true;
     notifyListeners();
+    await logoutUseCase();
     await sessionController.logout();
     _isLoggingOut = false;
     notifyListeners();

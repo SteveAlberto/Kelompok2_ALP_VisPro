@@ -30,7 +30,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _viewModel = AuthViewModel(
-      authRepository: widget.dependencies.authRepository,
+      loginUseCase: widget.dependencies.loginUseCase,
+      registerUseCase: widget.dependencies.registerUseCase,
       sessionController: widget.dependencies.sessionController,
     );
   }
