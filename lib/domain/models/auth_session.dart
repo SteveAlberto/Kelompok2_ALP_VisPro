@@ -10,10 +10,17 @@ class AuthSession {
   });
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
+    final rawCompleted = json['profile_completed'];
+    final completed = rawCompleted is bool
+        ? rawCompleted
+        : rawCompleted is num
+            ? rawCompleted != 0
+            : false;
+
     return AuthSession(
-      authKey: (json['auth_key'] as String?) ?? '',
-      companyName: (json['company_name'] as String?) ?? '',
-      profileCompleted: (json['profile_completed'] as bool?) ?? false,
+      authKey: (json['auth_key'] ?? '').toString(),
+      companyName: (json['company_name'] ?? '').toString(),
+      profileCompleted: completed,
     );
   }
 

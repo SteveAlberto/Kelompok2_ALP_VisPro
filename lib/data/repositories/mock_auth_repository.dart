@@ -44,6 +44,10 @@ class MockAuthRepository implements AuthRepository {
       return ActionResult.failure('Lengkapi semua kolom wajib dulu ya.');
     }
 
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(cleanEmail)) {
+      return ActionResult.failure('Format email perusahaan belum valid.');
+    }
+
     if (cleanNib.length != 13 || !RegExp(r'^\d{13}$').hasMatch(cleanNib)) {
       return ActionResult.failure(
         'Nomor NIB harus terdiri dari tepat 13 angka.',
@@ -143,7 +147,8 @@ class MockAuthRepository implements AuthRepository {
     }
     final account = await store.resolveActiveAccount();
     if (account == null) {
-      return session;
+      await storageService.clearSession();
+      return null;
     }
     return session.copyWith(
       companyName: account.profile.companyName,
@@ -156,13 +161,15 @@ class MockAuthRepository implements AuthRepository {
     final account = await store.resolveActiveAccount();
     if (account != null) {
       account.profileCompleted = true;
-      if (companyName != null && companyName.isNotEmpty) {
-        account.profile = account.profile.copyWith(companyName: companyName);
+      if (companyName != null && companyName.trim().isNotEmpty) {
+        account.profile = account.profile.copyWith(
+          companyName: companyName.trim(),
+        );
       }
     }
     await storageService.updateProfileCompleted(
       true,
-      companyName: companyName,
+      companyName: companyName?.trim(),
     );
   }
 }

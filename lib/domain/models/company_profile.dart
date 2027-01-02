@@ -29,19 +29,57 @@ class CompanyProfile {
 
   factory CompanyProfile.fromJson(Map<String, dynamic> json) {
     return CompanyProfile(
-      companyName: (json['company_name'] as String?) ?? '',
-      industrySector: (json['industry_sector'] as String?) ?? '',
-      nib: (json['nib'] as String?) ?? '',
-      companyAddress: (json['company_address'] as String?) ?? '',
-      postalCode: (json['postal_code'] as String?) ?? '',
-      email: (json['email'] as String?) ?? '',
-      environmentalDoc: json['environmental_doc'] as String?,
-      province: json['province'] as String?,
-      industrialArea: json['industrial_area'] as String?,
-      activeFacilities: (json['active_facilities'] as num?)?.toInt(),
-      annualCapacityTon: (json['annual_capacity_ton'] as num?)?.toDouble(),
-      employeeCount: (json['employee_count'] as num?)?.toInt(),
+      companyName: _parseRequiredString(json['company_name']),
+      industrySector: _parseRequiredString(json['industry_sector']),
+      nib: _parseRequiredString(json['nib']),
+      companyAddress: _parseRequiredString(json['company_address']),
+      postalCode: _parseRequiredString(json['postal_code']),
+      email: _parseRequiredString(json['email']),
+      environmentalDoc: _parseNullableString(json['environmental_doc']),
+      province: _parseNullableString(json['province']),
+      industrialArea: _parseNullableString(json['industrial_area']),
+      activeFacilities: _parseNullableInt(json['active_facilities']),
+      annualCapacityTon: _parseNullableDouble(json['annual_capacity_ton']),
+      employeeCount: _parseNullableInt(json['employee_count']),
     );
+  }
+
+  static String _parseRequiredString(dynamic value) {
+    if (value == null) {
+      return '';
+    }
+    return value.toString();
+  }
+
+  static String? _parseNullableString(dynamic value) {
+    if (value == null) {
+      return null;
+    }
+    final text = value.toString().trim();
+    if (text.isEmpty) {
+      return null;
+    }
+    return text;
+  }
+
+  static int? _parseNullableInt(dynamic value) {
+    if (value is num) {
+      return value.toInt();
+    }
+    if (value is String) {
+      return int.tryParse(value.trim());
+    }
+    return null;
+  }
+
+  static double? _parseNullableDouble(dynamic value) {
+    if (value is num) {
+      return value.toDouble();
+    }
+    if (value is String) {
+      return double.tryParse(value.trim());
+    }
+    return null;
   }
 
   Map<String, dynamic> toJson() {
@@ -62,15 +100,16 @@ class CompanyProfile {
   }
 
   Map<String, dynamic> toSavePayload() {
+    final area = (industrialArea ?? '').trim();
     return {
-      'company_name': companyName,
-      'industry_sector': industrySector,
-      'nib': nib,
-      'company_address': companyAddress,
-      'postal_code': postalCode,
-      'environmental_doc': environmentalDoc,
-      'province': province,
-      'industrial_area': industrialArea,
+      'company_name': companyName.trim(),
+      'industry_sector': industrySector.trim(),
+      'nib': nib.trim(),
+      'company_address': companyAddress.trim(),
+      'postal_code': postalCode.trim(),
+      'environmental_doc': (environmentalDoc ?? '').trim(),
+      'province': (province ?? '').trim(),
+      'industrial_area': area.isEmpty ? null : area,
     };
   }
 

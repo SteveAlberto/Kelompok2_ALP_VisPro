@@ -29,6 +29,7 @@ class ApiClient {
   final http.Client _httpClient;
   final Duration timeout;
   void Function()? onSessionExpired;
+  String? _lastExpiredAuthKey;
 
   ApiClient({
     required this.baseUrl,
@@ -39,25 +40,39 @@ class ApiClient {
     this.onSessionExpired,
   }) : _httpClient = httpClient ?? http.Client();
 
+  String _normalizePath(String path) {
+    final parsedInput = Uri.parse(path);
+    final rawPath = parsedInput.path.replaceAll(RegExp(r'^/+|/+$'), '');
+    if (rawPath.isEmpty) {
+      return '';
+    }
+    return '$rawPath/';
+  }
+
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
-    final cleanBase = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
-    final trimmedPath = path.startsWith('/') ? path.substring(1) : path;
-    final cleanPath = trimmedPath.endsWith('/') ? trimmedPath : '$trimmedPath/';
-    final uri = Uri.parse('$cleanBase$cleanPath');
-    if (queryParameters == null || queryParameters.isEmpty) {
+    final cleanBase = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final parsedInput = Uri.parse(path);
+    final normalizedPath = _normalizePath(path);
+    final fullUrl = '$cleanBase/$normalizedPath';
+    final uri = Uri.parse(fullUrl);
+    final mergedParams = <String, String>{
+      ...parsedInput.queryParameters,
+      ...?queryParameters,
+    };
+    if (mergedParams.isEmpty) {
       return uri;
     }
-    return uri.replace(queryParameters: queryParameters);
+    return uri.replace(queryParameters: mergedParams);
   }
 
   Future<Map<String, String>> _buildHeaders({
     required bool requiresAuth,
-    required bool hasJsonBody,
+    required bool isJsonMethod,
   }) async {
     final headers = <String, String>{
       'api_key': apiKey,
     };
-    if (hasJsonBody) {
+    if (isJsonMethod) {
       headers['Content-Type'] = 'application/json';
     }
     if (requiresAuth) {
@@ -74,15 +89,12 @@ class ApiClient {
     Map<String, String>? queryParameters,
     bool requiresAuth = true,
   }) {
+    final uri = _buildUri(path, queryParameters);
     return _send(
-      () async => _httpClient.get(
-        _buildUri(path, queryParameters),
-        headers: await _buildHeaders(
-          requiresAuth: requiresAuth,
-          hasJsonBody: false,
-        ),
-      ),
+      (headers) => _httpClient.get(uri, headers: headers),
       requiresAuth: requiresAuth,
+      isJsonMethod: false,
+      normalizedPath: _normalizePath(path),
     );
   }
 
@@ -91,16 +103,16 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
   }) {
+    final uri = _buildUri(path);
     return _send(
-      () async => _httpClient.post(
-        _buildUri(path),
-        headers: await _buildHeaders(
-          requiresAuth: requiresAuth,
-          hasJsonBody: body != null,
-        ),
+      (headers) => _httpClient.post(
+        uri,
+        headers: headers,
         body: body != null ? jsonEncode(body) : null,
       ),
       requiresAuth: requiresAuth,
+      isJsonMethod: true,
+      normalizedPath: _normalizePath(path),
     );
   }
 
@@ -109,16 +121,16 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
   }) {
+    final uri = _buildUri(path);
     return _send(
-      () async => _httpClient.patch(
-        _buildUri(path),
-        headers: await _buildHeaders(
-          requiresAuth: requiresAuth,
-          hasJsonBody: body != null,
-        ),
+      (headers) => _httpClient.patch(
+        uri,
+        headers: headers,
         body: body != null ? jsonEncode(body) : null,
       ),
       requiresAuth: requiresAuth,
+      isJsonMethod: true,
+      normalizedPath: _normalizePath(path),
     );
   }
 
@@ -126,33 +138,56 @@ class ApiClient {
     String path, {
     bool requiresAuth = true,
   }) {
+    final uri = _buildUri(path);
     return _send(
-      () async => _httpClient.delete(
-        _buildUri(path),
-        headers: await _buildHeaders(
-          requiresAuth: requiresAuth,
-          hasJsonBody: false,
-        ),
-      ),
+      (headers) => _httpClient.delete(uri, headers: headers),
       requiresAuth: requiresAuth,
+      isJsonMethod: false,
+      normalizedPath: _normalizePath(path),
     );
   }
 
   Future<ApiResponse> _send(
-    Future<http.Response> Function() request, {
+    Future<http.Response> Function(Map<String, String> headers) request, {
     required bool requiresAuth,
+    required bool isJsonMethod,
+    required String normalizedPath,
   }) async {
     try {
-      final response = await request().timeout(timeout);
+      final headers = await _buildHeaders(
+        requiresAuth: requiresAuth,
+        isJsonMethod: isJsonMethod,
+      );
+      final usedAuthKey = headers['auth_key'];
+      if (usedAuthKey != null && usedAuthKey != _lastExpiredAuthKey) {
+        _lastExpiredAuthKey = null;
+      }
+
+      final response = await request(headers).timeout(timeout);
+
       Map<String, dynamic> decoded = {};
+      bool hasFormatError = false;
       if (response.body.isNotEmpty) {
-        final rawDecoded = jsonDecode(response.body);
-        if (rawDecoded is Map<String, dynamic>) {
-          decoded = rawDecoded;
+        try {
+          final rawDecoded = jsonDecode(response.body);
+          if (rawDecoded is Map<String, dynamic>) {
+            decoded = rawDecoded;
+          }
+        } on FormatException {
+          hasFormatError = true;
         }
       }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
+        if (hasFormatError) {
+          return ApiResponse(
+            statusCode: response.statusCode,
+            body: const {},
+            isSuccess: false,
+            errorMessage: AppMessages.serverBusy,
+          );
+        }
+        _lastExpiredAuthKey = null;
         return ApiResponse(
           statusCode: response.statusCode,
           body: decoded,
@@ -160,25 +195,46 @@ class ApiClient {
         );
       }
 
-      final rawError = decoded['error'] as String?;
+      final rawErrorValue = decoded['error'];
+      final rawError = rawErrorValue is String
+          ? rawErrorValue
+          : rawErrorValue?.toString();
+      final isApiKeyError =
+          rawError == 'Invalid API key.' || rawError == 'API key is missing.';
+      final isLoginCredentialError =
+          rawError == 'Incorrect email or password.';
       final isInvalidAuth = requiresAuth &&
           response.statusCode == 401 &&
-          (rawError == 'Invalid Auth key.' || rawError == null);
+          !isApiKeyError &&
+          !isLoginCredentialError;
 
       if (isInvalidAuth) {
         await storageService.clearSession();
-        onSessionExpired?.call();
+        final isLogoutRequest = normalizedPath == 'api/logout/';
+        final alreadyNotified =
+            usedAuthKey != null && usedAuthKey == _lastExpiredAuthKey;
+        if (!isLogoutRequest && !alreadyNotified) {
+          _lastExpiredAuthKey = usedAuthKey;
+          onSessionExpired?.call();
+        }
       }
+
+      final errorMessage = hasFormatError &&
+              response.statusCode != 401 &&
+              response.statusCode != 403 &&
+              response.statusCode != 429
+          ? AppMessages.serverBusy
+          : AppMessages.fromServerError(
+              rawError,
+              statusCode: response.statusCode,
+            );
 
       return ApiResponse(
         statusCode: response.statusCode,
         body: decoded,
         isSuccess: false,
         isUnauthorized: isInvalidAuth,
-        errorMessage: AppMessages.fromServerError(
-          rawError,
-          statusCode: response.statusCode,
-        ),
+        errorMessage: errorMessage,
       );
     } on TimeoutException {
       return const ApiResponse(
@@ -188,6 +244,20 @@ class ApiClient {
         errorMessage: AppMessages.networkError,
       );
     } on SocketException {
+      return const ApiResponse(
+        statusCode: 0,
+        body: {},
+        isSuccess: false,
+        errorMessage: AppMessages.networkError,
+      );
+    } on HttpException {
+      return const ApiResponse(
+        statusCode: 0,
+        body: {},
+        isSuccess: false,
+        errorMessage: AppMessages.networkError,
+      );
+    } on http.ClientException {
       return const ApiResponse(
         statusCode: 0,
         body: {},
@@ -209,5 +279,9 @@ class ApiClient {
         errorMessage: AppMessages.genericError,
       );
     }
+  }
+
+  void close() {
+    _httpClient.close();
   }
 }

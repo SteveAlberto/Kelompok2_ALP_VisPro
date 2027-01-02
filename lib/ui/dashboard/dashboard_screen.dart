@@ -1,25 +1,26 @@
-import 'package:c_metric/app/app_config.dart';
 import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/dependencies.dart';
-import 'package:c_metric/domain/models/category_summary.dart';
-import 'package:c_metric/domain/models/dashboard_data.dart';
-import 'package:c_metric/domain/rules/messages.dart';
-import 'package:c_metric/ui/shared/app_snack_bar.dart';
+import 'package:c_metric/ui/dashboard/dashboard_view_model.dart';
+import 'package:c_metric/ui/dashboard/widgets/input_history_list.dart';
+import 'package:c_metric/ui/dashboard/widgets/monthly_trend_chart.dart';
+import 'package:c_metric/ui/dashboard/widgets/summary_cards.dart';
+import 'package:c_metric/ui/dashboard/widgets/top_sources_list.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
-import 'package:c_metric/ui/shared/primary_button.dart';
-import 'package:c_metric/ui/shared/status_badge.dart';
+import 'package:c_metric/ui/shared/page_header.dart';
 import 'package:flutter/material.dart';
 
 class DashboardScreen extends StatefulWidget {
   final Dependencies dependencies;
+  final int dataVersion;
   final VoidCallback onOpenRecommendations;
   final void Function({int? categoryId}) onOpenCalculator;
 
   const DashboardScreen({
     super.key,
     required this.dependencies,
+    this.dataVersion = 0,
     required this.onOpenRecommendations,
     required this.onOpenCalculator,
   });
@@ -29,258 +30,212 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  DashboardData? _dashboard;
-  CategorySummaryResponse? _summary;
-  bool _isLoading = true;
-  final int _selectedYear = AppConfig.defaultYear;
+  late final DashboardViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _viewModel = DashboardViewModel(
+      loadDashboardUseCase: widget.dependencies.loadDashboardUseCase,
+      loadCategoriesUseCase: widget.dependencies.loadCategoriesUseCase,
+      sessionController: widget.dependencies.sessionController,
+    );
+    _viewModel.loadDashboard();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    final dashboardResult = await widget.dependencies.dashboardRepository
-        .getDashboard(year: _selectedYear);
-    final summaryResult = await widget.dependencies.emissionRepository
-        .getCategorySummary(year: _selectedYear);
-
-    if (!mounted) {
-      return;
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.dataVersion != oldWidget.dataVersion) {
+      _viewModel.loadDashboard(showLoader: false);
     }
+  }
 
-    if (dashboardResult.isUnauthorized || summaryResult.isUnauthorized) {
-      await widget.dependencies.sessionController.handleUnauthorized();
-      return;
-    }
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
+  }
 
-    if (dashboardResult.isFailure) {
-      AppSnackBar.showError(context, dashboardResult.message);
-    } else if (summaryResult.isFailure) {
-      AppSnackBar.showError(context, summaryResult.message);
-    }
-
-    setState(() {
-      _dashboard = dashboardResult.data;
-      _summary = summaryResult.data;
-      _isLoading = false;
-    });
+  Widget _buildQuickActionStrip() {
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppTheme.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.date_range_outlined,
+                  size: 16,
+                  color: AppTheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Periode: ${NumberFormatter.yearRange(_viewModel.selectedYear)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          height: 40,
+          child: ElevatedButton.icon(
+            onPressed: () => widget.onOpenCalculator(),
+            icon: const Icon(Icons.add_rounded, size: 17),
+            label: const Text(
+              'Hitung Emisi',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final companyName =
-        widget.dependencies.sessionController.session?.companyName ??
-            'C-Metric';
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _viewModel,
+        widget.dependencies.sessionController,
+      ]),
+      builder: (context, _) {
+        final companyName =
+            widget.dependencies.sessionController.session?.companyName ??
+                'C-Metric';
+        final dashboard = _viewModel.dashboard;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              companyName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        Widget content;
+        if (_viewModel.isLoading) {
+          content = const LoadingView(message: 'Memuat ringkasan emisi...');
+        } else if (dashboard == null && _viewModel.errorMessage != null) {
+          content = RefreshIndicator(
+            onRefresh: _viewModel.loadDashboard,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppTheme.pagePadding),
+              children: [
+                EmptyState(
+                  icon: Icons.cloud_off_rounded,
+                  title: 'Dasbor Belum Bisa Dimuat',
+                  message: _viewModel.errorMessage!,
+                  actionLabel: 'Muat Ulang',
+                  onAction: _viewModel.loadDashboard,
+                ),
+              ],
             ),
-            Text(
-              NumberFormatter.yearRange(_selectedYear),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.textSecondary,
+          );
+        } else if (dashboard == null || !_viewModel.hasData) {
+          content = RefreshIndicator(
+            onRefresh: _viewModel.loadDashboard,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppTheme.pagePadding),
+              children: [
+                EmptyState(
+                  icon: Icons.bar_chart_rounded,
+                  title: 'Belum Ada Data Emisi',
+                  message:
+                      'Mulai catat aktivitas perusahaan di Kalkulator untuk melihat ringkasan, grafik tren bulanan, dan rekomendasi penurunan.',
+                  actionLabel: 'Mulai Isi Kalkulator',
+                  onAction: () => widget.onOpenCalculator(),
+                ),
+              ],
+            ),
+          );
+        } else {
+          content = RefreshIndicator(
+            onRefresh: _viewModel.loadDashboard,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppTheme.pagePadding),
+              children: [
+                _buildQuickActionStrip(),
+                const SizedBox(height: 14),
+                TopSourcesListCard(
+                  year: _viewModel.selectedYear,
+                  sources: dashboard.topSources,
+                  onOpenRecommendations: widget.onOpenRecommendations,
+                ),
+                const SizedBox(height: 14),
+                MonthlyTrendChartCard(
+                  points: _viewModel.monthlyTrend,
+                  year: _viewModel.selectedYear,
+                  selectedMonthIndex: _viewModel.selectedMonthIndex,
+                  onSelectMonth: _viewModel.selectMonth,
+                ),
+                const SizedBox(height: 14),
+                DashboardSummaryCards(
+                  dashboard: dashboard,
+                  selectedMonth: _viewModel.selectedMonthPoint,
+                  selectedMonthChangePercent:
+                      _viewModel.selectedMonthChangePercent,
+                  completedCategoriesCount:
+                      _viewModel.completedCategoriesCount,
+                  totalCategoriesCount: _viewModel.totalCategoriesCount,
+                  onOpenCalculator: () => widget.onOpenCalculator(),
+                ),
+                const SizedBox(height: 14),
+                InputHistoryListCard(
+                  year: _viewModel.selectedYear,
+                  items: _viewModel.historyItems,
+                  onOpenCategory: (categoryId) =>
+                      widget.onOpenCalculator(categoryId: categoryId),
+                  onOpenCalculator: () => widget.onOpenCalculator(),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: AppTheme.background,
+          body: Column(
+            children: [
+              PageHeader(
+                title: 'Dasbor Emisi Karbon',
+                subtitle: companyName,
+                trailing: PageYearPicker(
+                  selectedYear: _viewModel.selectedYear,
+                  years: DashboardViewModel.availableYears,
+                  onSelected: _viewModel.selectYear,
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
-      body: _isLoading
-          ? const LoadingView(message: 'Memuat ringkasan emisi...')
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView(
-                padding: const EdgeInsets.all(AppTheme.pagePadding),
-                children: [
-                  if (_dashboard == null || _dashboard!.totalCo2eTon <= 0)
-                    EmptyState(
-                      icon: Icons.bar_chart_rounded,
-                      title: 'Belum Ada Data Emisi',
-                      message:
-                          'Mulai catat aktivitas perusahaan di Kalkulator untuk melihat ringkasan dan grafik emisi.',
-                      actionLabel: 'Mulai Isi Kalkulator',
-                      onAction: () => widget.onOpenCalculator(),
-                    )
-                  else ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Total Emisi Tahun Berjalan',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              NumberFormatter.tonsCo2e(
-                                _dashboard!.totalCo2eTon,
-                              ),
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            if (_dashboard!.changeVsPreviousYearPercent != null)
-                              StatusBadge(
-                                label:
-                                    '${NumberFormatter.percent(_dashboard!.changeVsPreviousYearPercent!, showSign: true)} vs tahun lalu',
-                                textColor:
-                                    _dashboard!.changeVsPreviousYearPercent! <= 0
-                                        ? AppTheme.primary
-                                        : AppTheme.danger,
-                                backgroundColor:
-                                    _dashboard!.changeVsPreviousYearPercent! <= 0
-                                        ? AppTheme.primarySoft
-                                        : AppTheme.dangerSoft,
-                              )
-                            else
-                              const Text(
-                                'Belum ada pembanding tahun lalu',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppTheme.textSecondary,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ..._dashboard!.scopes.map(
-                      (scope) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        AppMessages.scopeLabel(scope.scope),
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppTheme.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        NumberFormatter.percent(
-                                          scope.sharePercent,
-                                        ),
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppTheme.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  NumberFormatter.tonsCo2e(scope.co2eTon),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    PrimaryButton(
-                      label: 'Lihat Fokus Penurunan',
-                      icon: Icons.lightbulb_outline_rounded,
-                      onPressed: widget.onOpenRecommendations,
-                    ),
-                    if (_summary != null &&
-                        _summary!.historyCategories.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Riwayat Input & Laporan Emisi',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      ..._summary!.historyCategories.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: ListTile(
-                              title: Text(
-                                item.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    StatusBadge.categoryStatus(item.status),
-                                    Text(
-                                      NumberFormatter.tonsCo2e(item.co2eTon),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              trailing: TextButton(
-                                onPressed: () => widget.onOpenCalculator(
-                                  categoryId: item.categoryId,
-                                ),
-                                child: Text(
-                                  item.status == 'recorded'
-                                      ? 'Lihat'
-                                      : 'Lengkapi',
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
-              ),
-            ),
+              Expanded(child: content),
+            ],
+          ),
+        );
+      },
     );
   }
 }

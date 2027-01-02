@@ -1,9 +1,14 @@
 import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/dependencies.dart';
-import 'package:c_metric/domain/models/company_profile.dart';
+import 'package:c_metric/ui/profile/profile_edit_screen.dart';
+import 'package:c_metric/ui/profile/profile_view_model.dart';
+import 'package:c_metric/ui/profile/widgets/profile_detail_card.dart';
+import 'package:c_metric/ui/profile/widgets/profile_header_card.dart';
 import 'package:c_metric/ui/shared/app_snack_bar.dart';
+import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
-import 'package:c_metric/ui/shared/primary_button.dart';
+import 'package:c_metric/ui/shared/number_formatter.dart';
+import 'package:c_metric/ui/shared/page_header.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -19,34 +24,47 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  CompanyProfile? _profile;
-  bool _isLoading = true;
+  late final ProfileViewModel _viewModel;
 
   @override
   void initState() {
     super.initState();
-    _loadProfile();
+    _viewModel = ProfileViewModel(
+      getProfileUseCase: widget.dependencies.getProfileUseCase,
+      saveProfileUseCase: widget.dependencies.saveProfileUseCase,
+      logoutUseCase: widget.dependencies.logoutUseCase,
+      sessionController: widget.dependencies.sessionController,
+    );
+    _viewModel.loadProfile();
   }
 
-  Future<void> _loadProfile() async {
-    setState(() => _isLoading = true);
-    final result = await widget.dependencies.profileRepository.getProfile();
+  @override
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openEdit() async {
+    final profile = _viewModel.profile;
+    if (profile == null) {
+      return;
+    }
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfileEditScreen(
+          dependencies: widget.dependencies,
+          initialProfile: profile,
+        ),
+      ),
+    );
+    if (!mounted || updated != true) {
+      return;
+    }
+    await _viewModel.loadProfile();
     if (!mounted) {
       return;
     }
-    if (result.isFailure) {
-      setState(() => _isLoading = false);
-      if (result.isUnauthorized) {
-        await widget.dependencies.sessionController.handleUnauthorized();
-        return;
-      }
-      AppSnackBar.showError(context, result.message);
-      return;
-    }
-    setState(() {
-      _profile = result.data;
-      _isLoading = false;
-    });
+    AppSnackBar.showSuccess(context, 'Profil perusahaan berhasil diperbarui.');
   }
 
   Future<void> _confirmLogout() async {
@@ -73,118 +91,235 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
     if (confirmed == true && mounted) {
-      await widget.dependencies.sessionController.logout();
+      await _viewModel.logout();
     }
   }
 
-  Widget _infoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppTheme.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  String _textOrEmpty(String? value) {
+    final trimmed = (value ?? '').trim();
+    return trimmed.isEmpty ? 'Belum diisi' : trimmed;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil Perusahaan')),
-      body: _isLoading
-          ? const LoadingView(message: 'Memuat profil perusahaan...')
-          : RefreshIndicator(
-              onRefresh: _loadProfile,
-              child: ListView(
-                padding: const EdgeInsets.all(AppTheme.pagePadding),
-                children: [
-                  if (_profile != null) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _profile!.companyName,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.textPrimary,
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          const PageHeader(
+            title: 'Profil Perusahaan',
+            subtitle: 'Identitas, izin lingkungan & lokasi usaha',
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: _viewModel,
+              builder: (context, _) {
+                if (_viewModel.isLoading) {
+                  return const LoadingView(
+                    message: 'Memuat profil perusahaan...',
+                  );
+                }
+
+                final profile = _viewModel.profile;
+                if (profile == null) {
+                  return RefreshIndicator(
+                    onRefresh: _viewModel.loadProfile,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(AppTheme.pagePadding),
+                      children: [
+                        EmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Profil Belum Bisa Dimuat',
+                          message: _viewModel.errorMessage ??
+                              'Periksa koneksi lalu coba muat ulang data perusahaan.',
+                          actionLabel: 'Muat Ulang',
+                          onAction: _viewModel.loadProfile,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: _viewModel.loadProfile,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(AppTheme.pagePadding),
+                    children: [
+                      Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFC2C6D4)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(11),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ProfileHeaderCard(profile: profile),
+                          Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: ProfileDetailCard(
+                              wrappedInCard: false,
+                              items: [
+                                ProfileDetailItem(
+                                  label: 'Nama perusahaan',
+                                  value: profile.companyName,
+                                ),
+                                ProfileDetailItem(
+                                  label: 'Sektor industri',
+                                  value: profile.industrySector,
+                                ),
+                                ProfileDetailItem(
+                                  label: 'NIB (Nomor Induk Berusaha)',
+                                  value: profile.nib,
+                                ),
+                                ProfileDetailItem(
+                                  label: 'Provinsi',
+                                  value: _textOrEmpty(profile.province),
+                                ),
+                                ProfileDetailItem(
+                                  label: 'Kawasan industri',
+                                  value: _textOrEmpty(profile.industrialArea),
+                                ),
+                                ProfileDetailItem(
+                                  label: 'Kode pos',
+                                  value: profile.postalCode,
+                                ),
+                                ProfileDetailItem(
+                                  label: 'Alamat perusahaan',
+                                  value: profile.companyAddress,
+                                ),
+                              ],
+                              environmentalDoc:
+                                  _textOrEmpty(profile.environmentalDoc),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 14,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFEFF4FF),
+                              border: Border(
+                                top: BorderSide(color: Color(0xFFC2C6D4)),
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _profile!.industrySector,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppTheme.textSecondary,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'Perubahan profil tersimpan di akun perusahaan.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF44474F),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 46,
+                                  child: ElevatedButton.icon(
+                                    onPressed: _viewModel.isLoggingOut
+                                        ? null
+                                        : _openEdit,
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Edit Profil',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF004795),
+                                      foregroundColor: Colors.white,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ProfileDetailCard(
+                    title: 'Ringkasan Operasional',
+                    items: [
+                      ProfileDetailItem(
+                        label: 'Fasilitas aktif',
+                        value: profile.activeFacilities != null
+                            ? '${profile.activeFacilities} lokasi'
+                            : 'Belum diisi',
+                      ),
+                      ProfileDetailItem(
+                        label: 'Kapasitas tahunan',
+                        value: profile.annualCapacityTon != null
+                            ? '${NumberFormatter.decimal(profile.annualCapacityTon!)} ton'
+                            : 'Belum diisi',
+                      ),
+                      ProfileDetailItem(
+                        label: 'Jumlah karyawan',
+                        value: profile.employeeCount != null
+                            ? '${profile.employeeCount} orang'
+                            : 'Belum diisi',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _viewModel.isLoggingOut ? null : _confirmLogout,
+                      icon: _viewModel.isLoggingOut
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  AppTheme.danger,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Divider(),
-                            _infoRow('Email', _profile!.email),
-                            _infoRow('NIB', _profile!.nib),
-                            _infoRow('Alamat', _profile!.companyAddress),
-                            _infoRow('Kode Pos', _profile!.postalCode),
-                            _infoRow(
-                              'Dokumen Lingkungan',
-                              _profile!.environmentalDoc ?? 'Belum diisi',
-                            ),
-                            _infoRow(
-                              'Provinsi',
-                              _profile!.province ?? 'Belum diisi',
-                            ),
-                            _infoRow(
-                              'Kawasan Industri',
-                              _profile!.industrialArea ?? 'Belum diisi',
-                            ),
-                            _infoRow(
-                              'Jumlah Karyawan',
-                              _profile!.employeeCount != null
-                                  ? '${_profile!.employeeCount} orang'
-                                  : 'Belum diisi',
-                            ),
-                          ],
+                            )
+                          : const Icon(Icons.logout_rounded, size: 18),
+                      label: const Text(
+                        'Keluar dari Akun',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppTheme.danger,
+                        side: const BorderSide(color: AppTheme.danger),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  PrimaryButton(
-                    label: 'Keluar dari Akun',
-                    isOutlined: true,
-                    color: AppTheme.danger,
-                    icon: Icons.logout_rounded,
-                    onPressed: _confirmLogout,
                   ),
                 ],
               ),
+            );
+              },
             ),
+          ),
+        ],
+      ),
     );
   }
 }

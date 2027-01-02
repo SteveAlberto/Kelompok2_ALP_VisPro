@@ -38,6 +38,11 @@ class MockProfileRepository implements ProfileRepository {
       return ActionResult.failure('Masukkan nama perusahaan dulu ya.');
     }
 
+    final cleanSector = profile.industrySector.trim();
+    if (cleanSector.isEmpty) {
+      return ActionResult.failure('Lengkapi semua kolom wajib dulu ya.');
+    }
+
     final nib = profile.nib.trim();
     if (nib.length != 13 || !RegExp(r'^\d{13}$').hasMatch(nib)) {
       return ActionResult.failure(
@@ -64,17 +69,41 @@ class MockProfileRepository implements ProfileRepository {
       );
     }
 
+    final province = (profile.province ?? '').trim();
+    if (province.isEmpty) {
+      return ActionResult.failure('Lengkapi semua kolom wajib dulu ya.');
+    }
+
+    if ((profile.activeFacilities != null && profile.activeFacilities! < 0) ||
+        (profile.annualCapacityTon != null && profile.annualCapacityTon! < 0) ||
+        (profile.employeeCount != null && profile.employeeCount! < 0)) {
+      return ActionResult.failure(
+        'Nilai fasilitas, kapasitas, dan karyawan tidak boleh negatif.',
+      );
+    }
+
+    final rawIndustrialArea = (profile.industrialArea ?? '').trim();
+    final industrialArea = rawIndustrialArea.isEmpty ? null : rawIndustrialArea;
+
     account.profile = account.profile.copyWith(
       companyName: cleanCompany,
-      industrySector: profile.industrySector.trim(),
+      industrySector: cleanSector,
       nib: nib,
       companyAddress: address,
       postalCode: postalCode,
       environmentalDoc: doc,
-      province: profile.province?.trim(),
-      industrialArea: profile.industrialArea?.trim(),
+      province: province,
+      industrialArea: industrialArea,
+      activeFacilities: profile.activeFacilities,
+      annualCapacityTon: profile.annualCapacityTon,
+      employeeCount: profile.employeeCount,
     );
     account.profileCompleted = true;
+
+    await store.storageService.updateProfileCompleted(
+      true,
+      companyName: cleanCompany,
+    );
 
     return ActionResult.success(
       'Profil perusahaan berhasil disimpan.',

@@ -52,11 +52,15 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout() async {
-    await authRepository.logout();
+  void onLoggedOut() {
     _session = null;
     _noticeMessage = null;
     notifyListeners();
+  }
+
+  Future<void> logout() async {
+    await authRepository.logout();
+    onLoggedOut();
   }
 
   Future<void> handleUnauthorized() async {

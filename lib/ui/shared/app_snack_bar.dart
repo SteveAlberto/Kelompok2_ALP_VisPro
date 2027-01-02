@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 class AppSnackBar {
   static void showSuccess(BuildContext context, String message) {
-    _show(context, message, AppTheme.primary);
+    _show(context, message, AppTheme.success);
   }
 
   static void showError(BuildContext context, String message) {
