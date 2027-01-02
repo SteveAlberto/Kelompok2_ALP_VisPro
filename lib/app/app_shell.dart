@@ -1,3 +1,4 @@
+import 'package:c_metric/app/app_theme.dart';
 import 'package:c_metric/dependencies.dart';
 import 'package:c_metric/ui/calculator/calculator_screen.dart';
 import 'package:c_metric/ui/dashboard/dashboard_screen.dart';
@@ -20,6 +21,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _currentIndex = 0;
   int? _pendingCategoryId;
+  int _dataVersion = 0;
 
   void _openRecommendations() {
     setState(() => _currentIndex = 2);
@@ -42,11 +44,16 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _notifyEmissionsChanged() {
+    setState(() => _dataVersion += 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       DashboardScreen(
         dependencies: widget.dependencies,
+        dataVersion: _dataVersion,
         onOpenRecommendations: _openRecommendations,
         onOpenCalculator: _openCalculator,
       ),
@@ -54,9 +61,11 @@ class _AppShellState extends State<AppShell> {
         dependencies: widget.dependencies,
         initialCategoryId: _pendingCategoryId,
         onInitialCategoryHandled: _clearPendingCategory,
+        onEmissionsChanged: _notifyEmissionsChanged,
       ),
       RecommendationsScreen(
         dependencies: widget.dependencies,
+        dataVersion: _dataVersion,
       ),
       ProfileScreen(
         dependencies: widget.dependencies,
@@ -68,33 +77,40 @@ class _AppShellState extends State<AppShell> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() => _currentIndex = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded),
-            label: 'Dasbor',
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: AppTheme.border),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            selectedIcon: Icon(Icons.calculate_rounded),
-            label: 'Kalkulator',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.eco_outlined),
-            selectedIcon: Icon(Icons.eco_rounded),
-            label: 'Rencana',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.business_outlined),
-            selectedIcon: Icon(Icons.business_rounded),
-            label: 'Profil',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) {
+            setState(() => _currentIndex = index);
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard_rounded),
+              label: 'Dasbor',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calculate_outlined),
+              selectedIcon: Icon(Icons.calculate_rounded),
+              label: 'Kalkulator',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.eco_outlined),
+              selectedIcon: Icon(Icons.eco_rounded),
+              label: 'Rencana',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.business_outlined),
+              selectedIcon: Icon(Icons.business_rounded),
+              label: 'Profil',
+            ),
+          ],
+        ),
       ),
     );
   }

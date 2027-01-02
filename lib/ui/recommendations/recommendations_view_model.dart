@@ -1,15 +1,15 @@
 import 'dart:convert';
 
 import 'package:c_metric/app/app_config.dart';
-import 'package:c_metric/data/repositories/dashboard_repository.dart';
 import 'package:c_metric/domain/models/recommendation.dart';
+import 'package:c_metric/domain/usecases/dashboard/load_recommendations_usecase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class RecommendationsViewModel extends ChangeNotifier {
   static const String _localStatusPrefix = 'cmetric_local_rec_status_';
 
-  final DashboardRepository dashboardRepository;
+  final LoadRecommendationsUseCase loadRecommendationsUseCase;
 
   int _selectedYear;
   String _selectedScope = 'all';
@@ -22,7 +22,7 @@ class RecommendationsViewModel extends ChangeNotifier {
   bool _isDisposed = false;
 
   RecommendationsViewModel({
-    required this.dashboardRepository,
+    required this.loadRecommendationsUseCase,
     int initialYear = AppConfig.defaultYear,
   }) : _selectedYear = initialYear;
 
@@ -101,7 +101,7 @@ class RecommendationsViewModel extends ChangeNotifier {
     final apiScope =
         _selectedScope == 'saved' ? 'all' : _selectedScope;
 
-    final allResult = await dashboardRepository.getRecommendations(
+    final allResult = await loadRecommendationsUseCase(
       year: _selectedYear,
       scope: 'all',
     );
@@ -133,7 +133,7 @@ class RecommendationsViewModel extends ChangeNotifier {
       return;
     }
 
-    final scopedResult = await dashboardRepository.getRecommendations(
+    final scopedResult = await loadRecommendationsUseCase(
       year: _selectedYear,
       scope: apiScope,
     );

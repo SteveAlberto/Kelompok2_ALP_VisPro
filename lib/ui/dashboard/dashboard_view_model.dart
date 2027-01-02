@@ -7,7 +7,12 @@ import 'package:c_metric/domain/usecases/dashboard/load_dashboard_usecase.dart';
 import 'package:flutter/foundation.dart';
 
 class DashboardViewModel extends ChangeNotifier {
-  static const List<int> availableYears = [2024, 2025, 2026];
+  static const List<int> availableYears = [
+    AppConfig.defaultYear - 2,
+    AppConfig.defaultYear - 1,
+    AppConfig.defaultYear,
+    AppConfig.defaultYear + 1,
+  ];
 
   final LoadDashboardUseCase loadDashboardUseCase;
   final LoadCategoriesUseCase loadCategoriesUseCase;

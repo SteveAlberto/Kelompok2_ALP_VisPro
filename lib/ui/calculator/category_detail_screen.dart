@@ -46,7 +46,10 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   void initState() {
     super.initState();
     _viewModel = CategoryDetailViewModel(
-      emissionRepository: widget.dependencies.emissionRepository,
+      loadCategoriesUseCase: widget.dependencies.loadCategoriesUseCase,
+      loadFactorsUseCase: widget.dependencies.loadFactorsUseCase,
+      deleteItemUseCase: widget.dependencies.deleteItemUseCase,
+      setCategoryStatusUseCase: widget.dependencies.setCategoryStatusUseCase,
       categoryId: widget.categoryId,
       scope: widget.scope,
       categoryName: widget.categoryName,

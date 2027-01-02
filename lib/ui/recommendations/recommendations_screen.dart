@@ -8,15 +8,18 @@ import 'package:c_metric/ui/recommendations/widgets/recommendation_detail_sheet.
 import 'package:c_metric/ui/shared/app_snack_bar.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
+import 'package:c_metric/ui/shared/page_header.dart';
 import 'package:c_metric/ui/shared/primary_button.dart';
 import 'package:flutter/material.dart';
 
 class RecommendationsScreen extends StatefulWidget {
   final Dependencies dependencies;
+  final int dataVersion;
 
   const RecommendationsScreen({
     super.key,
     required this.dependencies,
+    this.dataVersion = 0,
   });
 
   @override
@@ -24,12 +27,9 @@ class RecommendationsScreen extends StatefulWidget {
 }
 
 class _RecommendationsScreenState extends State<RecommendationsScreen> {
-  static const Color _pageBg = Color(0xFFF8F9FF);
   static const Color _border = Color(0xFFC2C6D4);
   static const Color _brandBlue = Color(0xFF004795);
-  static const Color _ecoGreen = Color(0xFF00561C);
   static const Color _tealHeading = Color(0xFF3A6566);
-  static const Color _textPrimary = Color(0xFF191C20);
   static const Color _textSecondary = Color(0xFF44474F);
 
   late final RecommendationsViewModel _viewModel;
@@ -38,10 +38,19 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   void initState() {
     super.initState();
     _viewModel = RecommendationsViewModel(
-      dashboardRepository: widget.dependencies.dashboardRepository,
+      loadRecommendationsUseCase:
+          widget.dependencies.loadRecommendationsUseCase,
     );
     _viewModel.addListener(_onViewModelChanged);
     _viewModel.loadRecommendations();
+  }
+
+  @override
+  void didUpdateWidget(covariant RecommendationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.dataVersion != oldWidget.dataVersion) {
+      _viewModel.loadRecommendations(showLoading: false);
+    }
   }
 
   @override
@@ -101,139 +110,6 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     ];
   }
 
-  Widget _buildBanner() {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFD8F0E2),
-            Color(0xFFEBF4FF),
-            Color(0xFFE2F2FF),
-          ],
-        ),
-        border: Border(bottom: BorderSide(color: _border)),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: -18,
-            top: -16,
-            child: Icon(
-              Icons.eco_rounded,
-              size: 92,
-              color: _ecoGreen.withValues(alpha: 0.12),
-            ),
-          ),
-          Positioned(
-            right: -12,
-            bottom: -20,
-            child: Icon(
-              Icons.cloud_outlined,
-              size: 96,
-              color: _brandBlue.withValues(alpha: 0.08),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Target dan Rekomendasi',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: _ecoGreen,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Saran penurunan emisi terukur per tahun',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: _textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PopupMenuButton<int>(
-                    initialValue: _viewModel.selectedYear,
-                    onSelected: _viewModel.setYear,
-                    itemBuilder: (context) => _viewModel.availableYears
-                        .map(
-                          (year) => PopupMenuItem<int>(
-                            value: year,
-                            child: Row(
-                              children: [
-                                Expanded(child: Text('Tahun $year')),
-                                if (year == _viewModel.selectedYear)
-                                  const Icon(
-                                    Icons.check_rounded,
-                                    size: 18,
-                                    color: _brandBlue,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: _border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${_viewModel.selectedYear}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: _textPrimary,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: _textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -243,10 +119,18 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
         final filters = _buildFilters();
 
         return Scaffold(
-          backgroundColor: _pageBg,
+          backgroundColor: AppTheme.background,
           body: Column(
             children: [
-              _buildBanner(),
+              PageHeader(
+                title: 'Target & Rekomendasi',
+                subtitle: 'Saran penurunan emisi terukur per tahun',
+                trailing: PageYearPicker(
+                  selectedYear: _viewModel.selectedYear,
+                  years: _viewModel.availableYears,
+                  onSelected: _viewModel.setYear,
+                ),
+              ),
               Expanded(
                 child: _viewModel.isLoading
                     ? const LoadingView(

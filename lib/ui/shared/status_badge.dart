@@ -20,8 +20,8 @@ class StatusBadge extends StatelessWidget {
         return StatusBadge(
           key: key,
           label: AppMessages.categoryStatusLabel(status),
-          textColor: AppTheme.primary,
-          backgroundColor: AppTheme.primarySoft,
+          textColor: AppTheme.success,
+          backgroundColor: AppTheme.successSoft,
         );
       case 'draft':
         return StatusBadge(
@@ -67,8 +67,8 @@ class StatusBadge extends StatelessWidget {
         return StatusBadge(
           key: key,
           label: AppMessages.priorityLabel(priority),
-          textColor: AppTheme.primary,
-          backgroundColor: AppTheme.primarySoft,
+          textColor: AppTheme.success,
+          backgroundColor: AppTheme.successSoft,
         );
     }
   }
@@ -79,8 +79,8 @@ class StatusBadge extends StatelessWidget {
         return StatusBadge(
           key: key,
           label: AppMessages.recommendationStatusLabel(status),
-          textColor: AppTheme.primary,
-          backgroundColor: AppTheme.primarySoft,
+          textColor: AppTheme.success,
+          backgroundColor: AppTheme.successSoft,
         );
       case 'evaluating':
         return StatusBadge(

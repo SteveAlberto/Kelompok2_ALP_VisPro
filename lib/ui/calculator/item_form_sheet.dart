@@ -113,7 +113,9 @@ class _ItemFormSheetState extends State<ItemFormSheet> {
   void initState() {
     super.initState();
     _viewModel = ItemFormViewModel(
-      emissionRepository: widget.dependencies.emissionRepository,
+      loadFactorsUseCase: widget.dependencies.loadFactorsUseCase,
+      estimateItemUseCase: widget.dependencies.estimateItemUseCase,
+      saveItemUseCase: widget.dependencies.saveItemUseCase,
       categoryId: widget.categoryId,
       supportsEstimate: widget.supportsEstimate,
       initialFactors: widget.initialFactors,

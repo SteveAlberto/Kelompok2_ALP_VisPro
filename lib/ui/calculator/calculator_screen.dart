@@ -12,6 +12,7 @@ import 'package:c_metric/ui/shared/app_snack_bar.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
+import 'package:c_metric/ui/shared/page_header.dart';
 import 'package:c_metric/ui/shared/primary_button.dart';
 import 'package:flutter/material.dart';
 
@@ -19,12 +20,14 @@ class CalculatorScreen extends StatefulWidget {
   final Dependencies dependencies;
   final int? initialCategoryId;
   final VoidCallback onInitialCategoryHandled;
+  final VoidCallback? onEmissionsChanged;
 
   const CalculatorScreen({
     super.key,
     required this.dependencies,
     this.initialCategoryId,
     required this.onInitialCategoryHandled,
+    this.onEmissionsChanged,
   });
 
   @override
@@ -41,7 +44,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
     super.initState();
     _pendingCategoryId = widget.initialCategoryId;
     _viewModel = CalculatorViewModel(
-      emissionRepository: widget.dependencies.emissionRepository,
+      loadCategoriesUseCase: widget.dependencies.loadCategoriesUseCase,
     );
     _viewModel.addListener(_onViewModelChanged);
     _viewModel.loadSummary();
@@ -120,6 +123,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
       return;
     }
     if (changed == true) {
+      widget.onEmissionsChanged?.call();
       await _viewModel.loadSummary(showLoading: false);
     }
   }
@@ -396,12 +400,17 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         final scope = _viewModel.selectedScope;
 
         return Scaffold(
-          backgroundColor: CalculatorPalette.pageBg,
+          backgroundColor: AppTheme.background,
           body: Column(
             children: [
-              const CalculatorPageBanner(
+              PageHeader(
                 title: 'Kalkulator Emisi',
-                subtitle: 'Hitung dan catat jejak karbon operasional per periode',
+                subtitle: 'Catat jejak karbon operasional per periode',
+                trailing: PageYearPicker(
+                  selectedYear: _viewModel.selectedYear,
+                  years: _viewModel.availableYears,
+                  onSelected: _viewModel.setYear,
+                ),
               ),
               Expanded(
                 child: _viewModel.isLoading
@@ -415,7 +424,10 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           padding: const EdgeInsets.all(AppTheme.pagePadding),
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: CalculatorPalette.surface,
                                 borderRadius: BorderRadius.circular(12),
@@ -423,119 +435,48 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                                   color: CalculatorPalette.border,
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Row(
                                 children: [
-                                  const Text(
-                                    'Periode Perhitungan',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: CalculatorPalette.tealHeading,
+                                  const Icon(
+                                    Icons.date_range_outlined,
+                                    size: 18,
+                                    color: AppTheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      'Periode Laporan Aktif',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: CalculatorPalette.tealHeading,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'Pilih tahun laporan sebelum mengisi atau meninjau data emisi.',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: CalculatorPalette.textSecondary,
-                                      height: 1.35,
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
                                     ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      PopupMenuButton<int>(
-                                        initialValue: _viewModel.selectedYear,
-                                        onSelected: _viewModel.setYear,
-                                        itemBuilder: (context) => _viewModel
-                                            .availableYears
-                                            .map(
-                                              (year) => PopupMenuItem<int>(
-                                                value: year,
-                                                child: Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text('Tahun $year'),
-                                                    ),
-                                                    if (year ==
-                                                        _viewModel.selectedYear)
-                                                      const Icon(
-                                                        Icons.check_rounded,
-                                                        size: 18,
-                                                        color: CalculatorPalette
-                                                            .brandBlue,
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                            )
-                                            .toList(),
-                                        child: Container(
-                                          height: 40,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: CalculatorPalette.surface,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            border: Border.all(
-                                              color: CalculatorPalette.border,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                '${_viewModel.selectedYear}',
-                                                style: const TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: CalculatorPalette
-                                                      .textPrimary,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              const Icon(
-                                                Icons
-                                                    .keyboard_arrow_down_rounded,
-                                                size: 18,
-                                                color: CalculatorPalette
-                                                    .textSecondary,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                    decoration: BoxDecoration(
+                                      color: CalculatorPalette.chipBlue,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      NumberFormatter.yearRange(
+                                        _viewModel.selectedYear,
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Container(
-                                          height: 40,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          alignment: Alignment.centerLeft,
-                                          decoration: BoxDecoration(
-                                            color: CalculatorPalette.chipBlue,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            'Periode: ${NumberFormatter.yearRange(_viewModel.selectedYear)}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              color:
-                                                  CalculatorPalette.textPrimary,
-                                            ),
-                                          ),
-                                        ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: CalculatorPalette.textPrimary,
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),

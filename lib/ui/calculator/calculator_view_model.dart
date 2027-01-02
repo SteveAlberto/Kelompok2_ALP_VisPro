@@ -1,17 +1,22 @@
 import 'dart:async';
 
 import 'package:c_metric/app/app_config.dart';
-import 'package:c_metric/data/repositories/emission_repository.dart';
 import 'package:c_metric/domain/models/category_summary.dart';
 import 'package:c_metric/domain/models/emission_category.dart';
 import 'package:c_metric/domain/models/emission_factor.dart';
 import 'package:c_metric/domain/models/emission_item.dart';
 import 'package:c_metric/domain/models/estimate_result.dart';
 import 'package:c_metric/domain/results/action_result.dart';
+import 'package:c_metric/domain/usecases/calculator/delete_item_usecase.dart';
+import 'package:c_metric/domain/usecases/calculator/estimate_item_usecase.dart';
+import 'package:c_metric/domain/usecases/calculator/load_categories_usecase.dart';
+import 'package:c_metric/domain/usecases/calculator/load_factors_usecase.dart';
+import 'package:c_metric/domain/usecases/calculator/save_item_usecase.dart';
+import 'package:c_metric/domain/usecases/calculator/set_category_status_usecase.dart';
 import 'package:flutter/foundation.dart';
 
 class CalculatorViewModel extends ChangeNotifier {
-  final EmissionRepository emissionRepository;
+  final LoadCategoriesUseCase loadCategoriesUseCase;
 
   int _selectedYear;
   int _selectedScope = 1;
@@ -24,7 +29,7 @@ class CalculatorViewModel extends ChangeNotifier {
   bool _isDisposed = false;
 
   CalculatorViewModel({
-    required this.emissionRepository,
+    required this.loadCategoriesUseCase,
     int initialYear = AppConfig.defaultYear,
   }) : _selectedYear = initialYear;
 
@@ -126,7 +131,7 @@ class CalculatorViewModel extends ChangeNotifier {
     _safeNotify();
 
     if (_categories.isEmpty) {
-      final categoriesResult = await emissionRepository.getCategories();
+      final categoriesResult = await loadCategoriesUseCase.getCategories();
       if (_isDisposed) {
         return;
       }
@@ -135,8 +140,7 @@ class CalculatorViewModel extends ChangeNotifier {
       }
     }
 
-    final summaryResult =
-        await emissionRepository.getCategorySummary(year: _selectedYear);
+    final summaryResult = await loadCategoriesUseCase(year: _selectedYear);
     if (_isDisposed) {
       return;
     }
@@ -176,7 +180,10 @@ class CalculatorViewModel extends ChangeNotifier {
 }
 
 class CategoryDetailViewModel extends ChangeNotifier {
-  final EmissionRepository emissionRepository;
+  final LoadCategoriesUseCase loadCategoriesUseCase;
+  final LoadFactorsUseCase loadFactorsUseCase;
+  final DeleteItemUseCase deleteItemUseCase;
+  final SetCategoryStatusUseCase setCategoryStatusUseCase;
   final int categoryId;
   final int scope;
   final String categoryName;
@@ -196,7 +203,10 @@ class CategoryDetailViewModel extends ChangeNotifier {
   bool _isDisposed = false;
 
   CategoryDetailViewModel({
-    required this.emissionRepository,
+    required this.loadCategoriesUseCase,
+    required this.loadFactorsUseCase,
+    required this.deleteItemUseCase,
+    required this.setCategoryStatusUseCase,
     required this.categoryId,
     required this.scope,
     required this.categoryName,
@@ -228,7 +238,7 @@ class CategoryDetailViewModel extends ChangeNotifier {
     _errorMessage = null;
     _isUnauthorized = false;
 
-    final itemsResult = await emissionRepository.getItems(
+    final itemsResult = await loadCategoriesUseCase.getItems(
       year: year,
       categoryId: categoryId,
     );
@@ -251,8 +261,7 @@ class CategoryDetailViewModel extends ChangeNotifier {
     }
 
     if (_factors.isEmpty) {
-      final factorsResult =
-          await emissionRepository.getFactors(categoryId: categoryId);
+      final factorsResult = await loadFactorsUseCase(categoryId: categoryId);
       if (_isDisposed) {
         return;
       }
@@ -261,8 +270,7 @@ class CategoryDetailViewModel extends ChangeNotifier {
       }
     }
 
-    final summaryResult =
-        await emissionRepository.getCategorySummary(year: year);
+    final summaryResult = await loadCategoriesUseCase(year: year);
     if (_isDisposed) {
       return;
     }
@@ -302,10 +310,11 @@ class CategoryDetailViewModel extends ChangeNotifier {
     _isSavingStatus = true;
     _safeNotify();
 
-    final result = await emissionRepository.setCategoryStatus(
+    final result = await setCategoryStatusUseCase(
       categoryId: categoryId,
       year: year,
       status: 'not_relevant',
+      currentItemsCount: _items.length,
     );
     if (_isDisposed) {
       return result;
@@ -336,10 +345,11 @@ class CategoryDetailViewModel extends ChangeNotifier {
     _isSavingStatus = true;
     _safeNotify();
 
-    final result = await emissionRepository.setCategoryStatus(
+    final result = await setCategoryStatusUseCase(
       categoryId: categoryId,
       year: year,
       status: 'recorded',
+      currentItemsCount: _items.length,
     );
     if (_isDisposed) {
       return result;
@@ -364,7 +374,7 @@ class CategoryDetailViewModel extends ChangeNotifier {
     _deletingItemId = itemId;
     _safeNotify();
 
-    final result = await emissionRepository.deleteItem(itemId: itemId);
+    final result = await deleteItemUseCase(itemId: itemId);
     if (_isDisposed) {
       return result;
     }
@@ -423,7 +433,9 @@ class CategoryDetailViewModel extends ChangeNotifier {
 }
 
 class ItemFormViewModel extends ChangeNotifier {
-  final EmissionRepository emissionRepository;
+  final LoadFactorsUseCase loadFactorsUseCase;
+  final EstimateItemUseCase estimateItemUseCase;
+  final SaveItemUseCase saveItemUseCase;
   final int categoryId;
   final bool supportsEstimate;
 
@@ -440,7 +452,9 @@ class ItemFormViewModel extends ChangeNotifier {
   bool _isDisposed = false;
 
   ItemFormViewModel({
-    required this.emissionRepository,
+    required this.loadFactorsUseCase,
+    required this.estimateItemUseCase,
+    required this.saveItemUseCase,
     required this.categoryId,
     required this.supportsEstimate,
     List<EmissionFactor> initialFactors = const [],
@@ -479,7 +493,7 @@ class ItemFormViewModel extends ChangeNotifier {
     _factorsError = null;
     _safeNotify();
 
-    final result = await emissionRepository.getFactors(categoryId: categoryId);
+    final result = await loadFactorsUseCase(categoryId: categoryId);
     if (_isDisposed) {
       return;
     }
@@ -570,7 +584,7 @@ class ItemFormViewModel extends ChangeNotifier {
     required double quantity,
     required Map<String, dynamic> details,
   }) async {
-    final result = await emissionRepository.estimateItem(
+    final result = await estimateItemUseCase(
       categoryId: categoryId,
       calculationMethod: calculationMethod,
       factorId: factorId,
@@ -628,32 +642,18 @@ class ItemFormViewModel extends ChangeNotifier {
     _isSubmitting = true;
     _safeNotify();
 
-    final ActionResult<ItemMutationResult> result;
-    if (existingItemId == null) {
-      result = await emissionRepository.createItem(
-        categoryId: categoryId,
-        name: name,
-        calculationMethod: calculationMethod,
-        factorId: factorId,
-        quantity: quantity,
-        periodStart: periodStart,
-        periodEnd: periodEnd,
-        dataSource: dataSource,
-        details: details,
-      );
-    } else {
-      result = await emissionRepository.updateItem(
-        itemId: existingItemId,
-        name: name,
-        calculationMethod: calculationMethod,
-        factorId: factorId,
-        quantity: quantity,
-        periodStart: periodStart,
-        periodEnd: periodEnd,
-        dataSource: dataSource,
-        details: details,
-      );
-    }
+    final result = await saveItemUseCase(
+      itemId: existingItemId,
+      categoryId: categoryId,
+      name: name,
+      calculationMethod: calculationMethod,
+      factorId: factorId,
+      quantity: quantity,
+      periodStart: periodStart,
+      periodEnd: periodEnd,
+      dataSource: dataSource,
+      details: details,
+    );
 
     if (_isDisposed) {
       return result;

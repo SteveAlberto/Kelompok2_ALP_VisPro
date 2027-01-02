@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color background = Color(0xFFF7F9F7);
+  static const Color background = Color(0xFFF8F9FF);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFFE4EAE4);
-  static const Color primary = Color(0xFF1B6B46);
-  static const Color primarySoft = Color(0xFFE6F3EC);
+  static const Color border = Color(0xFFC2C6D4);
+  static const Color primary = Color(0xFF004795);
+  static const Color primarySoft = Color(0xFFEFF4FF);
+  static const Color success = Color(0xFF00561C);
+  static const Color successSoft = Color(0xFFC4F1CC);
+  static const Color tealHeading = Color(0xFF3A6566);
   static const Color warning = Color(0xFFD97706);
   static const Color warningSoft = Color(0xFFFEF3C7);
   static const Color danger = Color(0xFFDC2626);
   static const Color dangerSoft = Color(0xFFFEE2E2);
-  static const Color neutralSoft = Color(0xFFEDF1EE);
-  static const Color textPrimary = Color(0xFF16211B);
-  static const Color textSecondary = Color(0xFF5B6B62);
+  static const Color neutralSoft = Color(0xFFEDF1F7);
+  static const Color textPrimary = Color(0xFF191C20);
+  static const Color textSecondary = Color(0xFF44474F);
 
   static const double pagePadding = 16;
-  static const double cardRadius = 16;
-  static const double inputRadius = 12;
+  static const double cardRadius = 12;
+  static const double inputRadius = 8;
   static const double minButtonHeight = 48;
 
   static ThemeData get lightTheme {
@@ -25,7 +28,7 @@ class AppTheme {
       brightness: Brightness.light,
       primary: primary,
       onPrimary: Colors.white,
-      secondary: const Color(0xFF2D8A60),
+      secondary: tealHeading,
       onSecondary: Colors.white,
       error: danger,
       onError: Colors.white,
@@ -41,6 +44,7 @@ class AppTheme {
       appBarTheme: const AppBarTheme(
         backgroundColor: background,
         foregroundColor: textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -141,7 +145,9 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 68,
         backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         indicatorColor: primarySoft,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {

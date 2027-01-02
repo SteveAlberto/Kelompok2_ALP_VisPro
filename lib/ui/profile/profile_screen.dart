@@ -8,6 +8,7 @@ import 'package:c_metric/ui/shared/app_snack_bar.dart';
 import 'package:c_metric/ui/shared/empty_state.dart';
 import 'package:c_metric/ui/shared/loading_view.dart';
 import 'package:c_metric/ui/shared/number_formatter.dart';
+import 'package:c_metric/ui/shared/page_header.dart';
 import 'package:flutter/material.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -102,60 +103,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FF),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _viewModel,
-          builder: (context, _) {
-            if (_viewModel.isLoading) {
-              return const LoadingView(message: 'Memuat profil perusahaan...');
-            }
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          const PageHeader(
+            title: 'Profil Perusahaan',
+            subtitle: 'Identitas, izin lingkungan & lokasi usaha',
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: _viewModel,
+              builder: (context, _) {
+                if (_viewModel.isLoading) {
+                  return const LoadingView(
+                    message: 'Memuat profil perusahaan...',
+                  );
+                }
 
-            final profile = _viewModel.profile;
-            if (profile == null) {
-              return RefreshIndicator(
-                onRefresh: _viewModel.loadProfile,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    EmptyState(
-                      icon: Icons.cloud_off_rounded,
-                      title: 'Profil Belum Bisa Dimuat',
-                      message: _viewModel.errorMessage ??
-                          'Periksa koneksi lalu coba muat ulang data perusahaan.',
-                      actionLabel: 'Muat Ulang',
-                      onAction: _viewModel.loadProfile,
+                final profile = _viewModel.profile;
+                if (profile == null) {
+                  return RefreshIndicator(
+                    onRefresh: _viewModel.loadProfile,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(AppTheme.pagePadding),
+                      children: [
+                        EmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Profil Belum Bisa Dimuat',
+                          message: _viewModel.errorMessage ??
+                              'Periksa koneksi lalu coba muat ulang data perusahaan.',
+                          actionLabel: 'Muat Ulang',
+                          onAction: _viewModel.loadProfile,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              );
-            }
+                  );
+                }
 
-            return RefreshIndicator(
-              onRefresh: _viewModel.loadProfile,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text(
-                    'Profil Perusahaan',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF00561C),
-                      letterSpacing: -0.35,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Kelola data identitas, izin lingkungan, dan lokasi operasional perusahaan untuk pelaporan emisi.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF44474F),
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
+                return RefreshIndicator(
+                  onRefresh: _viewModel.loadProfile,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(AppTheme.pagePadding),
+                    children: [
+                      Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
@@ -323,8 +315,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             );
-          },
-        ),
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
